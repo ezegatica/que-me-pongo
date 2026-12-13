@@ -1,29 +1,52 @@
 'use client';
 import { User } from '@prisma/client';
 import { useRouter } from 'next/navigation';
-import { signOut } from 'next-auth/react';
-import React, { type JSX } from 'react';
+import React, { type JSX, useState } from 'react';
 import FormButton from '../../(components)/form-button';
 import PersonalInfoTab from './tabs/personal-info/personal-info';
 import UserLocationTab from './tabs/user-location/user-location';
-// import UserProfilesTab from './tabs/user-profiles/user-profiles';
+import type { SsoProfile } from '@/lib/auth';
 
-export default function SettingsForm({ user }: { user: User }): JSX.Element {
+export default function SettingsForm({
+  user,
+  ssoProfile,
+  ssoUrl,
+  accountCenterUrl
+}: {
+  user: User;
+  ssoProfile: SsoProfile | null;
+  ssoUrl: string;
+  accountCenterUrl: string;
+}): JSX.Element {
   const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+
   async function logout() {
-    await signOut({
-      redirect: false,
-      callbackUrl: '/'
-    });
-    router.push('/');
-    router.refresh();
+    setLoggingOut(true);
+    try {
+      await Promise.allSettled([
+        fetch('/api/auth/logout', { method: 'POST' }),
+        fetch(`${ssoUrl.replace(/\/$/, '')}/api/auth/logout`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+      ]);
+      router.push('/');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
     <div className="divide-y divide-white/5">
-      <PersonalInfoTab user={user} />
-
-      {/* <UserProfilesTab user={user} /> */}
+      <PersonalInfoTab
+        user={user}
+        ssoProfile={ssoProfile}
+        accountCenterUrl={accountCenterUrl}
+      />
 
       <UserLocationTab user={user} />
 
@@ -34,8 +57,10 @@ export default function SettingsForm({ user }: { user: User }): JSX.Element {
             await logout();
           }}
         >
-          <FormButton variant="danger" type="submit">
-            Cerrar sesión en este dispositivo
+          <FormButton variant="danger" type="submit" disabled={loggingOut}>
+            {loggingOut
+              ? 'Cerrando sesión...'
+              : 'Cerrar sesión en este dispositivo'}
           </FormButton>
         </form>
       </div>

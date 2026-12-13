@@ -35,12 +35,12 @@ export default function PrivacidadPage(): JSX.Element {
           </p>
 
           <p>
-            <strong>Información de Cuenta de Google:</strong> Al iniciar sesión
-            a través de tu cuenta de Google, recopilamos tu dirección de correo
-            electrónico, nombre completo y foto de perfil para asociar tu cuenta
-            con tus respuestas en nuestra base de datos. Estos datos no los
-            solicitamos nosotros, es lo minimo que ofrece Google en los
-            servicios de autenticación.
+            <strong>Información de Cuenta (Gati Auth / SSO):</strong> Al iniciar
+            sesión a través de nuestro sistema de autenticación centralizado (
+            <a href="https://sso.eze.net.ar/account">Gati Auth</a>), utilizamos
+            tu identificador de usuario y dirección de correo electrónico para
+            asociar tu cuenta con tus respuestas en nuestra base de datos. Tu
+            nombre y avatar se consultan directamente desde Gati Auth.
           </p>
 
           <h2>Uso de la Información</h2>

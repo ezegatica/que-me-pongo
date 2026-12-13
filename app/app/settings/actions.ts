@@ -1,6 +1,5 @@
 'use server';
 
-import { authOptions } from '../../auth';
 import { prisma } from '../../db';
 import {
   CityResponse,
@@ -23,7 +22,7 @@ export const reverseSearchCityApi = async (
 };
 
 export const updateUserCity = async (city: CityResponse): Promise<void> => {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
   await prisma.user.update({
     where: { id: user.id },
     data: {

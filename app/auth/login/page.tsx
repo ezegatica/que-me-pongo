@@ -1,15 +1,37 @@
+import { getSession } from '@gati/auth/nextjs';
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
 import React, { type JSX } from 'react';
-import { authOptions } from '../../auth';
 import LoginForm from './form';
+import { gatiAuthConfig } from '@/lib/auth';
 
-export default async function LoginPage(): Promise<JSX.Element> {
-  const session = await getServerSession(authOptions);
+const ERROR_MESSAGES: Record<string, string> = {
+  access_denied: 'No tenés permiso para acceder a esta aplicación.',
+  not_whitelisted:
+    'Tu cuenta todavía no está habilitada en la lista de beta testers.',
+  admin_required: 'Esta aplicación requiere permisos de administrador.',
+  invalid_state: 'La sesión de inicio expiró. Intentá iniciar sesión de nuevo.',
+  missing_code: 'No se recibió el código de autorización.'
+};
+
+export default async function LoginPage({
+  searchParams
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}): Promise<JSX.Element> {
+  const session = await getSession(gatiAuthConfig);
+  const { error, next } = await searchParams;
+  const safeNext =
+    next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+
   if (session) {
-    redirect('/app');
+    redirect(safeNext);
   }
+
+  const errorMessage = error
+    ? ERROR_MESSAGES[error] ||
+      'No se pudo iniciar sesión. Intentá nuevamente en unos segundos.'
+    : null;
 
   return (
     <>
@@ -20,7 +42,7 @@ export default async function LoginPage(): Promise<JSX.Element> {
             width={256}
             height={256}
             src="/qmp.png"
-            alt="Your Company"
+            alt="¿Qué me pongo?"
           />
           <h2 className="mt-6 text-center text-2xl font-bold leading-9 tracking-tight text-white">
             ¿Qué me pongo?
@@ -44,8 +66,14 @@ export default async function LoginPage(): Promise<JSX.Element> {
                 </div>
               </div>
 
+              {errorMessage && (
+                <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-200">
+                  {errorMessage}
+                </div>
+              )}
+
               <div className="mt-6 grid grid-cols-1 gap-4">
-                <LoginForm />
+                <LoginForm next={safeNext} />
               </div>
             </div>
           </div>

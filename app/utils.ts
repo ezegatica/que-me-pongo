@@ -1,8 +1,10 @@
+import type { GatiSession } from '@gati/auth';
+import { requireAuth } from '@gati/auth/nextjs';
 import { type User } from '@prisma/client';
 import { get } from '@vercel/edge-config';
 import getConfig from 'next/config';
-import { NextAuthOptions, Session, getServerSession } from 'next-auth';
 import { prisma } from './db';
+import { gatiAuthConfig } from '@/lib/auth';
 
 // Constantes
 export const config = {
@@ -10,13 +12,6 @@ export const config = {
     key: process.env.WEATHER_API_KEY,
     revalidate: 3600 * 0.5, // 1/2 Hora
     revalidateSearch: 3600 * 24 * 7 // 7 días
-  },
-  auth: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || '',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
-    },
-    secret: process.env.secret as string
   },
   rateLimits: {
     formAnswer: 30, // Minutos
@@ -59,18 +54,27 @@ export function getUpper(clothe: UpperType): ClotheDetails {
 
 // Querys
 
-export const getUser = async (
-  authOptions: NextAuthOptions
-): Promise<{ user: User; session: Session | null }> => {
-  const session = await getServerSession(authOptions);
-  const user = await prisma.user.findUnique({
-    where: {
-      email: session?.user?.email as string
+export const getUser = async (): Promise<{
+  user: User;
+  session: GatiSession;
+}> => {
+  const session = await requireAuth(gatiAuthConfig);
+  const ssoEmail = session.user.email || null;
+
+  let user = await prisma.user.upsert({
+    where: { id: session.user.id },
+    update: {},
+    create: {
+      id: session.user.id,
+      email: ssoEmail
     }
   });
 
-  if (!user) {
-    throw new Error("User doesn't exist in database");
+  if (ssoEmail && user.email !== ssoEmail) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { email: ssoEmail }
+    });
   }
 
   return { user, session };

@@ -1,7 +1,6 @@
 'use server';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
-import { authOptions } from '../../auth';
 import {
   getLower,
   getOutfitByActualWeather,
@@ -11,7 +10,7 @@ import {
 import { Content, Header, Title } from '@components/headers';
 
 export default async function MisRespuestas(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user, session } = await getUser();
   const outfit = await getOutfitByActualWeather(user);
 
   if (!outfit.lower || !outfit.upper) {
@@ -64,7 +63,10 @@ export default async function MisRespuestas(): Promise<JSX.Element> {
   return (
     <div>
       <Header>
-        <Title>¿Qué me pongo? - Outfit para {user.name}</Title>
+        <Title>
+          ¿Qué me pongo? - Outfit para{' '}
+          {session.user.displayName || user.email || 'vos'}
+        </Title>
       </Header>
       <Content>
         <p className="mb-2">

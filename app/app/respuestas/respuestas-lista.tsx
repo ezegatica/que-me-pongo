@@ -1,13 +1,12 @@
 'use server';
 
 import React, { type JSX } from 'react';
-import { authOptions } from '../../auth';
 import { prisma } from '../../db';
 import { getUser } from '../../utils';
 import ReportCard from './card';
 
 export default async function RespuestasLista(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
 
   const respuestas = await prisma.report.findMany({
     where: {
