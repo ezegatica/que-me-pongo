@@ -4,6 +4,7 @@ import {
   getAccessToken,
   getSession
 } from '@gati/auth/nextjs';
+import { cache } from 'react';
 
 const isVercel = Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
 
@@ -43,7 +44,7 @@ export function getAccountCenterUrl(): string {
  * Fetch the fresh user profile from Gati SSO (`/api/account/me`).
  * Falls back to the verified JWT session claims if the network request fails.
  */
-export async function getSsoProfile(): Promise<SsoProfile | null> {
+export const getSsoProfile = cache(async (): Promise<SsoProfile | null> => {
   const session = await getSession(gatiAuthConfig);
   const accessToken =
     session?.accessToken || (await getAccessToken(gatiAuthConfig));
@@ -52,7 +53,8 @@ export async function getSsoProfile(): Promise<SsoProfile | null> {
     try {
       const res = await fetch(`${getSsoUrl()}/api/account/me`, {
         headers: { Authorization: `Bearer ${accessToken}` },
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000)
       });
       if (res.ok) {
         return (await res.json()) as SsoProfile;
@@ -63,4 +65,4 @@ export async function getSsoProfile(): Promise<SsoProfile | null> {
   }
 
   return session?.user ?? null;
-}
+});

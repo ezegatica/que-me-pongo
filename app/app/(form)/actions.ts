@@ -39,8 +39,8 @@ export async function Submit(formData: Outfit): Promise<void> {
         temp: clima.main.temp,
         temp_max: clima.main.temp_max,
         temp_min: clima.main.temp_min,
-        wind_deg: clima.wind.deg,
-        wind_speed: clima.wind.speed,
+        wind_deg: Math.round(clima.wind?.deg ?? 0),
+        wind_speed: Math.round(clima.wind?.speed ?? 0),
         weather_code: clima.weather[0].id,
         weather_icon: clima.weather[0].icon
       }

@@ -3,6 +3,7 @@ import { requireAuth } from '@gati/auth/nextjs';
 import { type User } from '@prisma/client';
 import { get } from '@vercel/edge-config';
 import getConfig from 'next/config';
+import { cache } from 'react';
 import { prisma } from './db';
 import { gatiAuthConfig } from '@/lib/auth';
 
@@ -54,31 +55,52 @@ export function getUpper(clothe: UpperType): ClotheDetails {
 
 // Querys
 
-export const getUser = async (): Promise<{
-  user: User;
-  session: GatiSession;
-}> => {
-  const session = await requireAuth(gatiAuthConfig);
-  const ssoEmail = session.user.email || null;
+export const getUser = cache(
+  async (): Promise<{
+    user: User;
+    session: GatiSession;
+  }> => {
+    const session = await requireAuth(gatiAuthConfig);
+    const ssoEmail = session.user.email || null;
 
-  let user = await prisma.user.upsert({
-    where: { id: session.user.id },
-    update: {},
-    create: {
-      id: session.user.id,
-      email: ssoEmail
-    }
-  });
-
-  if (ssoEmail && user.email !== ssoEmail) {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { email: ssoEmail }
+    let user = await prisma.user.findUnique({
+      where: { id: session.user.id }
     });
-  }
 
-  return { user, session };
-};
+    if (!user) {
+      await prisma.$executeRaw`
+        INSERT INTO "User" ("id", "email")
+        VALUES (${session.user.id}, ${ssoEmail})
+        ON CONFLICT DO NOTHING
+      `;
+      user = await prisma.user.findUnique({
+        where: { id: session.user.id }
+      });
+      if (!user) {
+        // Fallback if the email was still bound to another row
+        await prisma.$executeRaw`
+          INSERT INTO "User" ("id")
+          VALUES (${session.user.id})
+          ON CONFLICT ("id") DO NOTHING
+        `;
+        user = await prisma.user.findUniqueOrThrow({
+          where: { id: session.user.id }
+        });
+      }
+    } else if (ssoEmail && user.email !== ssoEmail) {
+      try {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { email: ssoEmail }
+        });
+      } catch {
+        // Do not break login if email conflicts with another row
+      }
+    }
+
+    return { user, session };
+  }
+);
 
 export async function getUserCityWeather(
   user: User,
