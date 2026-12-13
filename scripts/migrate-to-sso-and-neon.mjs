@@ -297,7 +297,7 @@ async function main() {
       console.log(
         `Neon target verified: users=${targetUsersCount}, reports=${targetReportsCount}, orphans=${orphanReportsCount}`
       );
-    });
+    }, { maxWait: 15000, timeout: 60000 });
 
     console.log('\nMigration applied successfully!');
   } finally {
