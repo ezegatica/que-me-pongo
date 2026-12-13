@@ -28,6 +28,10 @@ export default async function LoginPage({
     redirect(safeNext);
   }
 
+  if (!error) {
+    redirect(`/api/auth/login?next=${encodeURIComponent(safeNext)}`);
+  }
+
   const errorMessage = error
     ? ERROR_MESSAGES[error] ||
       'No se pudo iniciar sesión. Intentá nuevamente en unos segundos.'
