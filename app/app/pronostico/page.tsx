@@ -5,7 +5,6 @@ import {
 } from '@heroicons/react/24/outline';
 import React, { type JSX } from 'react';
 import WeatherAlerts from '../../(components)/weather-alerts';
-import { authOptions } from '../../auth';
 import {
   classNames,
   emojiByWeather,
@@ -18,7 +17,7 @@ import {
 import { Content, Header, Title } from '@components/headers';
 
 export default async function Pronostico(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
   const [clima, forecast] = await Promise.all([
     getUserCityWeather(user),
     getUserCityForecast(user)

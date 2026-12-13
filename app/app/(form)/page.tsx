@@ -1,5 +1,4 @@
 import React, { type JSX, Suspense } from 'react';
-import { authOptions } from '../../auth';
 import { config, getUser, userAnswered } from '../../utils';
 import WeatherForm from './form';
 import WeatherFormLoading from './form-loading';
@@ -32,7 +31,7 @@ async function LimiterWrapper({
 }: {
   children: React.ReactNode;
 }): Promise<React.JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
   const report = await userAnswered(user);
   if (!report) {
     return <>{children}</>;

@@ -14,21 +14,24 @@ import {
   Cog6ToothIcon,
   PencilSquareIcon,
   QuestionMarkCircleIcon,
-  UserCircleIcon,
   XMarkIcon
 } from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Session } from 'next-auth';
-import { signIn, useSession } from 'next-auth/react';
+import { usePathname, useRouter } from 'next/navigation';
 import React, { Fragment, type JSX, useState } from 'react';
-import { classNames, proxy } from '../utils';
+import SsoAvatar from '../(components)/sso-avatar';
+import { classNames } from '../utils';
+import type { SsoProfile } from '@/lib/auth';
 
-export default function Sidebar(): JSX.Element {
+export default function Sidebar({
+  user
+}: {
+  user: SsoProfile | null;
+}): JSX.Element {
   const pathname = usePathname();
+  const router = useRouter();
 
-  const { data: session, status } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigation = [
     {
@@ -76,10 +79,13 @@ export default function Sidebar(): JSX.Element {
     }
   ];
 
-  const handleClickUser = async () => {
-    if (!session?.user) {
-      return signIn();
+  const handleClickUser = () => {
+    setSidebarOpen(false);
+    if (!user) {
+      router.push('/api/auth/login?next=/app');
+      return;
     }
+    router.push('/app/settings');
   };
 
   return (
@@ -183,7 +189,7 @@ export default function Sidebar(): JSX.Element {
                           className="flex items-center gap-x-4 px-6 py-3 text-sm font-semibold leading-6 text-white hover:bg-gray-800 w-full"
                           onClick={handleClickUser}
                         >
-                          <UserSlot session={session} status={status} />
+                          <UserSlot user={user} />
                         </button>
                       </li>
                     </ul>
@@ -243,7 +249,7 @@ export default function Sidebar(): JSX.Element {
                   className="flex items-center gap-x-4 px-6 py-3 text-sm font-semibold leading-6 text-white hover:bg-gray-800 w-full"
                   href="/app/settings"
                 >
-                  <UserSlot session={session} status={status} />
+                  <UserSlot user={user} />
                 </Link>
               </li>
             </ul>
@@ -266,46 +272,28 @@ export default function Sidebar(): JSX.Element {
   );
 }
 
-const UserSlot = ({
-  session,
-  status
-}: {
-  session: Session | null;
-  status: 'authenticated' | 'loading' | 'unauthenticated';
-}): React.ReactNode => {
-  if (status === 'loading') {
+const UserSlot = ({ user }: { user: SsoProfile | null }): React.ReactNode => {
+  if (user) {
     return (
       <>
-        <UserCircleIcon className="h-8 w-8 rounded-full bg-black-800" />
-        <span className="sr-only">Cargando...</span>
-        <span className="animate-pulse bg-gray-800 px-12 py-2"></span>
+        <SsoAvatar
+          avatarType={user.avatarType}
+          avatarValue={user.avatarValue}
+          avatarUrl={user.avatarUrl}
+          size="sm"
+        />
+        <span className="sr-only">Tu perfil</span>
+        <span aria-hidden="true" className="truncate">
+          {user.displayName || user.email}
+        </span>
       </>
     );
   }
 
-  if (session?.user) {
-    return (
-      <>
-        {session.user.image ? (
-          <Image
-            width={64}
-            height={64}
-            quality={75}
-            className="h-8 w-8 rounded-full bg-gray-800"
-            src={proxy(session.user.image)}
-            alt=""
-          />
-        ) : (
-          <UserCircleIcon className="h-8 w-8 rounded-full bg-gray-800" />
-        )}
-        <span className="sr-only">Tu perfil</span>
-        <span aria-hidden="true">{session.user.name}</span>
-      </>
-    );
-  } else {
+  return (
     <>
-      <UserCircleIcon className="h-8 w-8 rounded-full bg-gray-800" />
+      <SsoAvatar size="sm" />
       <span>Iniciar sesión</span>
-    </>;
-  }
+    </>
+  );
 };

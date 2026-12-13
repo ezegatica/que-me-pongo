@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import FormButton from '../../../(components)/form-button';
-import { authOptions } from '../../../auth';
 import { getUser } from '../../../utils';
 import FinishOnboarding from '../finish-onboarding';
 import { Content, Header, Title } from '@components/headers';
 
 export default async function Onboarding3(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  await getUser();
 
   return (
     <>
@@ -45,7 +44,7 @@ export default async function Onboarding3(): Promise<JSX.Element> {
                 Pagina anterior &apos;Configuración y ayuda&apos;
               </FormButton>
             </Link>
-            <FinishOnboarding user={user} />
+            <FinishOnboarding />
           </div>
         </div>
       </Content>

@@ -1,8 +1,11 @@
+import type { GatiSession } from '@gati/auth';
+import { requireAuth } from '@gati/auth/nextjs';
 import { type User } from '@prisma/client';
 import { get } from '@vercel/edge-config';
 import getConfig from 'next/config';
-import { NextAuthOptions, Session, getServerSession } from 'next-auth';
+import { cache } from 'react';
 import { prisma } from './db';
+import { gatiAuthConfig } from '@/lib/auth';
 
 // Constantes
 export const config = {
@@ -10,13 +13,6 @@ export const config = {
     key: process.env.WEATHER_API_KEY,
     revalidate: 3600 * 0.5, // 1/2 Hora
     revalidateSearch: 3600 * 24 * 7 // 7 días
-  },
-  auth: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || '',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
-    },
-    secret: process.env.secret as string
   },
   rateLimits: {
     formAnswer: 30, // Minutos
@@ -59,22 +55,52 @@ export function getUpper(clothe: UpperType): ClotheDetails {
 
 // Querys
 
-export const getUser = async (
-  authOptions: NextAuthOptions
-): Promise<{ user: User; session: Session | null }> => {
-  const session = await getServerSession(authOptions);
-  const user = await prisma.user.findUnique({
-    where: {
-      email: session?.user?.email as string
+export const getUser = cache(
+  async (): Promise<{
+    user: User;
+    session: GatiSession;
+  }> => {
+    const session = await requireAuth(gatiAuthConfig);
+    const ssoEmail = session.user.email || null;
+
+    let user = await prisma.user.findUnique({
+      where: { id: session.user.id }
+    });
+
+    if (!user) {
+      await prisma.$executeRaw`
+        INSERT INTO "User" ("id", "email")
+        VALUES (${session.user.id}, ${ssoEmail})
+        ON CONFLICT DO NOTHING
+      `;
+      user = await prisma.user.findUnique({
+        where: { id: session.user.id }
+      });
+      if (!user) {
+        // Fallback if the email was still bound to another row
+        await prisma.$executeRaw`
+          INSERT INTO "User" ("id")
+          VALUES (${session.user.id})
+          ON CONFLICT ("id") DO NOTHING
+        `;
+        user = await prisma.user.findUniqueOrThrow({
+          where: { id: session.user.id }
+        });
+      }
+    } else if (ssoEmail && user.email !== ssoEmail) {
+      try {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { email: ssoEmail }
+        });
+      } catch {
+        // Do not break login if email conflicts with another row
+      }
     }
-  });
 
-  if (!user) {
-    throw new Error("User doesn't exist in database");
+    return { user, session };
   }
-
-  return { user, session };
-};
+);
 
 export async function getUserCityWeather(
   user: User,

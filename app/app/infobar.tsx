@@ -7,7 +7,6 @@ import {
 import React, { type JSX } from 'react';
 import RefetcherButton from '../(components)/refetcher-button';
 import WeatherAlerts from '../(components)/weather-alerts';
-import { authOptions } from '../auth';
 import {
   classNames,
   emojiByWeather,
@@ -19,7 +18,7 @@ import {
 } from '../utils';
 
 export default async function Infobar(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
   const [clima, forecast] = await Promise.all([
     getUserCityWeather(user),
     getUserCityForecast(user)

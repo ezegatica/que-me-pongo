@@ -1,19 +1,14 @@
 'use client';
-import { User } from '@prisma/client';
 import { useRouter } from 'next/navigation';
 import React, { type JSX } from 'react';
 import FormButton from '../../(components)/form-button';
 import { Toast } from '../../(components)/toast';
 import { finishOnboardingApi } from './actions';
 
-export default function FinishOnboarding({
-  user
-}: {
-  user: User;
-}): JSX.Element {
+export default function FinishOnboarding(): JSX.Element {
   const router = useRouter();
   const finishOnboarding = async () => {
-    await finishOnboardingApi(user.id);
+    await finishOnboardingApi();
     Toast.fire({
       title: 'Todo listo!',
       text: 'Puedes usar la aplicación',

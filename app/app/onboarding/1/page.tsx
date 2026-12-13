@@ -2,13 +2,12 @@ import { MapPinIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import FormButton from '../../../(components)/form-button';
-import { authOptions } from '../../../auth';
 import { getUser } from '../../../utils';
 import OnboardingLocation from './../onboarding-location';
 import { Content, Header, Title } from '@components/headers';
 
 export default async function Onboarding1(): Promise<JSX.Element> {
-  const { user } = await getUser(authOptions);
+  const { user } = await getUser();
 
   return (
     <>

@@ -1,10 +1,12 @@
 'use server';
 
 import { prisma } from '../../db';
+import { getUser } from '../../utils';
 
-export async function finishOnboardingApi(userId: string): Promise<void> {
+export async function finishOnboardingApi(): Promise<void> {
+  const { user } = await getUser();
   await prisma.user.update({
-    where: { id: userId },
+    where: { id: user.id },
     data: { onboarded: true }
   });
 }
