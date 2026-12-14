@@ -8,8 +8,10 @@ const withTimeouts = (url?: string): string | undefined => {
   if (!url) return url;
   try {
     const u = new URL(url);
-    if (!u.searchParams.has('connect_timeout')) u.searchParams.set('connect_timeout', '15');
-    if (!u.searchParams.has('pool_timeout')) u.searchParams.set('pool_timeout', '15');
+    if (!u.searchParams.has('connect_timeout'))
+      u.searchParams.set('connect_timeout', '15');
+    if (!u.searchParams.has('pool_timeout'))
+      u.searchParams.set('pool_timeout', '15');
     return u.toString();
   } catch {
     return url;

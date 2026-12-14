@@ -25,7 +25,13 @@ export const GET = async (): Promise<Response> => {
       durationMs: Date.now() - start
     });
   } catch (error) {
-    const e = error as { name?: string; message?: string; code?: string; errorCode?: string; clientVersion?: string };
+    const e = error as {
+      name?: string;
+      message?: string;
+      code?: string;
+      errorCode?: string;
+      clientVersion?: string;
+    };
     return Response.json({
       message: 'Database connection failed',
       result: null,
