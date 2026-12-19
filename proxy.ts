@@ -5,7 +5,7 @@ export const proxy = createGatiMiddleware({
   ...gatiAuthConfig,
   protectedPaths: ['/app'],
   apiPaths: ['/api'],
-  publicPaths: ['/api/auth', '/api/health/db', '/api/og']
+  publicPaths: ['/api/auth', '/api/health/db', '/api/og', '/api/v1/today', '/api/cron']
 });
 
 export const config = {

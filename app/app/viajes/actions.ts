@@ -1,9 +1,11 @@
 'use server';
 
+import { randomBytes } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
+import { assertWritable } from '@/lib/edge-config';
 import type { TripWeatherResult } from '@/lib/weather-types';
 
 export type ActionResult<T = undefined> = T extends undefined
@@ -46,13 +48,16 @@ export interface TripInput {
   cityCountry: string;
   cityLat: number;
   cityLon: number;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
+  startDate: string;
+  endDate: string;
   profileId?: number | null;
 }
 
 export async function createTrip(input: TripInput): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user, activeProfile } = await getUser();
     const trimmedName = input.name.trim();
     if (trimmedName.length < 2 || trimmedName.length > 100) {
@@ -88,6 +93,7 @@ export async function createTrip(input: TripInput): Promise<ActionResult> {
     });
 
     revalidatePath('/app/viajes');
+    revalidatePath('/app');
     return { ok: true };
   } catch (err) {
     console.error('createTrip error', err);
@@ -100,6 +106,9 @@ export async function updateTrip(
   input: TripInput
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user, activeProfile } = await getUser();
     const existing = await prisma.trip.findFirst({
       where: { id: tripId, userId: user.id }
@@ -151,6 +160,7 @@ export async function updateTrip(
     });
 
     revalidatePath('/app/viajes');
+    revalidatePath('/app');
     return { ok: true };
   } catch (err) {
     console.error('updateTrip error', err);
@@ -163,6 +173,9 @@ export async function saveTripWeather(
   weather: TripWeatherResult
 ): Promise<ActionResult<{ weatherUpdatedAt: string }>> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const trip = await prisma.trip.findFirst({
       where: { id: tripId, userId: user.id }
@@ -187,8 +200,52 @@ export async function saveTripWeather(
   }
 }
 
+export async function toggleTripShare(
+  tripId: number,
+  revoke = false
+): Promise<ActionResult<{ shareToken: string | null }>> {
+  try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
+    const { user } = await getUser();
+    const trip = await prisma.trip.findFirst({
+      where: { id: tripId, userId: user.id }
+    });
+    if (!trip) {
+      return { ok: false, error: 'Viaje no encontrado' };
+    }
+
+    if (revoke) {
+      await prisma.trip.update({
+        where: { id: trip.id },
+        data: { shareToken: null }
+      });
+      revalidatePath('/app/viajes');
+      return { ok: true, data: { shareToken: null } };
+    }
+
+    const token = trip.shareToken || randomBytes(12).toString('base64url');
+    if (!trip.shareToken) {
+      await prisma.trip.update({
+        where: { id: trip.id },
+        data: { shareToken: token }
+      });
+    }
+
+    revalidatePath('/app/viajes');
+    return { ok: true, data: { shareToken: token } };
+  } catch (err) {
+    console.error('toggleTripShare error', err);
+    return { ok: false, error: 'No se pudo actualizar el enlace compartido' };
+  }
+}
+
 export async function deleteTrip(tripId: number): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const trip = await prisma.trip.findFirst({
       where: { id: tripId, userId: user.id }
@@ -199,6 +256,7 @@ export async function deleteTrip(tripId: number): Promise<ActionResult> {
 
     await prisma.trip.delete({ where: { id: trip.id } });
     revalidatePath('/app/viajes');
+    revalidatePath('/app');
     return { ok: true };
   } catch (err) {
     console.error('deleteTrip error', err);

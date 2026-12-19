@@ -3,13 +3,16 @@
 import type { Profile } from '@prisma/client';
 import {
   CalendarDays,
+  Check,
   Clock,
   CloudRain,
+  Link2Off,
   Loader2,
   MapPin,
   Pencil,
   Plus,
   RefreshCw,
+  Share2,
   Trash2
 } from 'lucide-react';
 import React, {
@@ -20,7 +23,13 @@ import React, {
   useTransition
 } from 'react';
 import { toast } from 'sonner';
-import { createTrip, deleteTrip, saveTripWeather, updateTrip } from './actions';
+import {
+  createTrip,
+  deleteTrip,
+  saveTripWeather,
+  toggleTripShare,
+  updateTrip
+} from './actions';
 import { getDayLong, getLower, getUpper, round } from '@/app/utils';
 import { CityPicker } from '@/components/city-picker';
 import { WeatherIcon } from '@/components/weather-icon';
@@ -66,6 +75,7 @@ export interface SerializedTrip {
   isPast: boolean;
   profileId: number | null;
   profileName: string | null;
+  shareToken: string | null;
   cachedWeather: TripWeatherResult | null;
   weatherUpdatedAt: string | null;
 }
@@ -331,13 +341,73 @@ function TripCard({
   );
   const [loading, setLoading] = useState(!trip.cachedWeather);
   const [error, setError] = useState<string | null>(null);
+  const [shareToken, setShareToken] = useState<string | null>(trip.shareToken);
+  const [packed, setPacked] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     setWeather(trip.cachedWeather);
     setUpdatedAt(trip.weatherUpdatedAt);
-  }, [trip.cachedWeather, trip.weatherUpdatedAt]);
+    setShareToken(trip.shareToken);
+  }, [trip.cachedWeather, trip.weatherUpdatedAt, trip.shareToken]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`qmp-packed:${trip.id}`);
+      if (raw) setPacked(JSON.parse(raw) as Record<string, boolean>);
+    } catch {
+      // ignore storage errors
+    }
+  }, [trip.id]);
+
+  const togglePacked = (label: string) => {
+    setPacked(prev => {
+      const next = { ...prev, [label]: !prev[label] };
+      try {
+        window.localStorage.setItem(
+          `qmp-packed:${trip.id}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleShare = () => {
+    startTransition(async () => {
+      const res = await toggleTripShare(trip.id, false);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const token = res.data.shareToken;
+      setShareToken(token);
+      if (token && typeof window !== 'undefined') {
+        const shareUrl = `${window.location.origin}/viaje/${token}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          toast.success('Enlace copiado para compartir');
+        } catch {
+          toast.success(`Enlace listo: ${shareUrl}`);
+        }
+      }
+    });
+  };
+
+  const handleRevokeShare = () => {
+    startTransition(async () => {
+      const res = await toggleTripShare(trip.id, true);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setShareToken(null);
+      toast.success('Enlace compartido desactivado');
+    });
+  };
 
   const loadForecast = async (force = false) => {
     setLoading(true);
@@ -464,6 +534,36 @@ function TripCard({
             <Button
               variant="ghost"
               size="icon"
+              onClick={handleShare}
+              disabled={isPending}
+              className={
+                shareToken
+                  ? 'text-indigo-600 hover:text-indigo-700 dark:text-indigo-300'
+                  : 'text-muted-foreground hover:text-foreground'
+              }
+              aria-label="Compartir viaje"
+              title={
+                shareToken ? 'Copiar enlace compartido' : 'Compartir viaje'
+              }
+            >
+              <Share2 className="h-4 w-4" />
+            </Button>
+            {shareToken && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleRevokeShare}
+                disabled={isPending}
+                className="text-muted-foreground hover:text-destructive"
+                aria-label="Dejar de compartir"
+                title="Dejar de compartir"
+              >
+                <Link2Off className="h-4 w-4" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => void loadForecast(true)}
               disabled={loading}
               className="text-muted-foreground hover:text-foreground"
@@ -554,17 +654,37 @@ function TripCard({
                 Valija sugerida
               </p>
               <div className="flex flex-wrap gap-2">
-                {packingItems.map(item => (
-                  <span
-                    key={item.label}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-sm"
-                  >
-                    <strong className="tabular-nums text-indigo-600 dark:text-indigo-300">
-                      {item.qty}×
-                    </strong>
-                    <span>{item.label}</span>
-                  </span>
-                ))}
+                {packingItems.map(item => {
+                  const isPacked = Boolean(packed[item.label]);
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => togglePacked(item.label)}
+                      className={
+                        isPacked
+                          ? 'inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-sm text-emerald-800 transition dark:text-emerald-200'
+                          : 'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-sm transition hover:border-indigo-500/40'
+                      }
+                    >
+                      <strong
+                        className={
+                          isPacked
+                            ? 'tabular-nums opacity-75'
+                            : 'tabular-nums text-indigo-600 dark:text-indigo-300'
+                        }
+                      >
+                        {item.qty}×
+                      </strong>
+                      <span className={isPacked ? 'line-through opacity-80' : ''}>
+                        {item.label}
+                      </span>
+                      {isPacked && (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

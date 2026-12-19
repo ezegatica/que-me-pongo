@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
+import { assertWritable } from '@/lib/edge-config';
 import { MAX_PROFILES_PER_USER } from '@/lib/recommendation';
 
 type ActionResult<T = undefined> = T extends undefined
@@ -13,6 +14,9 @@ export async function switchActiveProfile(
   profileId: number
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const profile = await prisma.profile.findFirst({
       where: { id: profileId, userId: user.id }
@@ -38,6 +42,9 @@ export async function createProfile(input: {
   activate?: boolean;
 }): Promise<ActionResult<{ id: number; name: string; icon: string }>> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const trimmed = input.name.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
@@ -88,6 +95,9 @@ export async function renameProfile(
   icon?: string
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
@@ -122,6 +132,9 @@ export async function renameProfile(
 
 export async function deleteProfile(profileId: number): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user, profiles } = await getUser();
     const target = profiles.find(p => p.id === profileId);
     if (!target) {

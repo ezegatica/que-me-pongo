@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
 import { getUser } from '../../utils';
+import { assertWritable } from '@/lib/edge-config';
 import type { ThermalSensitivity } from '@/lib/recommendation-client';
 import type { CityResult } from '@/lib/weather-types';
 
@@ -13,6 +14,9 @@ export async function completeOnboardingAction(input: {
   thermalSensitivity: ThermalSensitivity;
 }): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const valid: ThermalSensitivity =
       input.thermalSensitivity === 'cold' ||
@@ -42,6 +46,9 @@ export async function completeOnboardingAction(input: {
 
 export async function finishOnboardingApi(): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     await prisma.user.update({
       where: { id: user.id },

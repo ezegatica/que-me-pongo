@@ -19,6 +19,7 @@ import SsoAvatar from '../../(components)/sso-avatar';
 import { updateThermalSensitivity, updateUserCity } from './actions';
 import { CityPicker } from '@/components/city-picker';
 import { PROFILE_ICON_OPTIONS, ProfileIcon } from '@/components/profile-icon';
+import { SettingsIntegrations } from '@/components/settings-integrations';
 import { ThemeSelector } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,8 @@ export default function SettingsForm({
   activeProfile,
   ssoProfile,
   ssoUrl,
-  accountCenterUrl
+  accountCenterUrl,
+  initialPushHour
 }: {
   user: User;
   profiles: Profile[];
@@ -57,6 +59,7 @@ export default function SettingsForm({
   ssoProfile: SsoProfile | null;
   ssoUrl: string;
   accountCenterUrl: string;
+  initialPushHour: number | null;
 }): JSX.Element {
   const router = useRouter();
   const [city, setCity] = useState<CityResult>({
@@ -366,6 +369,11 @@ export default function SettingsForm({
           )}
         </CardContent>
       </Card>
+
+      <SettingsIntegrations
+        initialApiKeyPrefix={user.apiKeyPrefix}
+        initialPushHour={initialPushHour}
+      />
 
       {/* Cerrar sesión */}
       <Card>

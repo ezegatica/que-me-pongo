@@ -21,7 +21,7 @@ const withTimeouts = (url?: string): string | undefined => {
 export const prisma: PrismaClient =
   global.prisma ||
   new PrismaClient({
-    log: ['query', 'info', 'warn'],
+    log: process.env.NODE_ENV === 'development' ? ['query', 'warn'] : ['error'],
     datasources: { db: { url: withTimeouts(process.env.DATABASE_URL) } }
   });
 

@@ -86,6 +86,7 @@ async function TripsLoader(): Promise<JSX.Element> {
       isPast: t.endDate < todayUtc,
       profileId: t.profileId,
       profileName: t.profile?.name ?? null,
+      shareToken: t.shareToken,
       cachedWeather: (t.weatherData as unknown as TripWeatherResult | null) ?? null,
       weatherUpdatedAt: t.weatherUpdatedAt
         ? t.weatherUpdatedAt.toISOString()

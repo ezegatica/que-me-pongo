@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
 import { Outfit, getUser, userAnswered } from '../../utils';
+import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
 import type { WeatherSnapshot } from '@/lib/weather-types';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -16,7 +17,11 @@ export async function Submit(
   snapshot: WeatherSnapshot | null
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user, activeProfile } = await getUser();
+    const { rateLimitMinutes } = await getQmpEdgeConfig();
     const lowerSelected = formData.lower;
     const upperSelected = formData.upper;
 
@@ -24,7 +29,7 @@ export async function Submit(
       return { ok: false, error: 'Faltan prendas en el formulario' };
     }
 
-    const alreadyReported = await userAnswered(user);
+    const alreadyReported = await userAnswered(user, rateLimitMinutes);
     if (alreadyReported) {
       return { ok: false, error: 'Ya registraste tu outfit recientemente' };
     }
@@ -119,6 +124,9 @@ export async function Edit(
   reportId: number
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const lowerSelected = formData.lower;
     const upperSelected = formData.upper;
@@ -153,6 +161,9 @@ export async function submitComfortFeedback(
   feedback: 'cold' | 'ok' | 'hot' | 'skipped'
 ): Promise<ActionResult> {
   try {
+    const writable = await assertWritable();
+    if (!writable.ok) return writable;
+
     const { user } = await getUser();
     const report = await prisma.report.findFirst({
       where: { id: reportId, userId: user.id }

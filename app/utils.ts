@@ -125,14 +125,17 @@ export function formattedStringByCity(city: CityResult): string {
   return `${city.name}, ${city.state ? `${city.state}, ` : ''}${city.country}`;
 }
 
-export async function userAnswered(user: User): Promise<{
+export async function userAnswered(
+  user: User,
+  limitMinutes: number = config.rateLimits.formAnswer
+): Promise<{
   date: Date;
 } | null> {
   return prisma.report.findFirst({
     where: {
       userId: user.id,
       date: {
-        gte: new Date(Date.now() - 1000 * 60 * config.rateLimits.formAnswer)
+        gte: new Date(Date.now() - 1000 * 60 * limitMinutes)
       }
     },
     select: {

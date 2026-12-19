@@ -21,10 +21,13 @@ model User {
   onboarded          Boolean   @default(false)
   thermalSensitivity String    @default("normal") @db.VarChar(16)
   activeProfileId    Int?
+  apiKeyHash         String?   @unique @db.VarChar(64)
+  apiKeyPrefix       String?   @db.VarChar(16)
 
-  Reports  Report[]
-  profiles Profile[]
-  trips    Trip[]
+  Reports           Report[]
+  profiles          Profile[]
+  trips             Trip[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Profile {
@@ -100,10 +103,28 @@ model Trip {
   endDate          DateTime
   weatherData      Json?
   weatherUpdatedAt DateTime?
+  shareToken       String?   @unique @db.VarChar(32)
   createdAt        DateTime  @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
 
   @@index([userId, startDate])
+}
+
+model PushSubscription {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  hour        Int      @default(8)
+  tzOffset    Int      @default(-180)
+  enabled     Boolean  @default(true)
+  lastSentDay Int?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
