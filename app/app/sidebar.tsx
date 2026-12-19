@@ -80,12 +80,14 @@ function SidebarContent({
   user,
   profiles,
   activeProfile,
-  onNavigate
+  onNavigate,
+  showThemeToggle = true
 }: {
   user: SsoProfile | null;
   profiles: Profile[];
   activeProfile: Profile;
   onNavigate?: () => void;
+  showThemeToggle?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -118,7 +120,7 @@ function SidebarContent({
             ¿Qué me pongo?
           </span>
         </Link>
-        <ThemeToggle />
+        {showThemeToggle && <ThemeToggle />}
       </div>
 
       <ProfileSwitcher
@@ -205,6 +207,7 @@ export default function Sidebar({
             profiles={profiles}
             activeProfile={activeProfile}
             onNavigate={() => setSidebarOpen(false)}
+            showThemeToggle={false}
           />
         </SheetContent>
       </Sheet>
