@@ -1,222 +1,211 @@
 'use client';
-import { Report } from '@prisma/client';
-import { useRouter } from 'next/navigation';
-import React, { type JSX, useMemo, useRef, useState } from 'react';
-import { Clothes, Outfit } from '../../utils';
+
+import type { Report } from '@prisma/client';
+import { Check, Loader2 } from 'lucide-react';
+import React, { type JSX, useMemo, useState, useTransition } from 'react';
+import { toast } from 'sonner';
+import {
+  Clothes,
+  type LowerType,
+  type Outfit,
+  type UpperType
+} from '../../utils';
 import { Edit, Submit } from './actions';
-import FormButton from '@components/form-button';
-import { Toast } from '@components/toast';
+import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useWeather } from '@/components/weather-provider';
+import { cn } from '@/lib/utils';
+import { buildWeatherSnapshot } from '@/lib/weather-types';
+
+const UPPER_OPTIONS: Array<{ value: UpperType; label: string }> = [
+  { value: 'shirt', label: Clothes.Upper.shirt.displayName },
+  { value: 'hoodie', label: Clothes.Upper.hoodie.displayName },
+  { value: 'jacket', label: Clothes.Upper.jacket.displayName }
+];
+
+const LOWER_OPTIONS: Array<{ value: LowerType; label: string }> = [
+  { value: 'shorts', label: Clothes.Lower.shorts.displayName },
+  { value: 'pants', label: Clothes.Lower.pants.displayName }
+];
 
 export default function WeatherForm({
   report = undefined,
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
   onSubmit = () => {}
 }: {
   report?: Report;
   onSubmit?: () => void;
 }): JSX.Element {
+  const { weather } = useWeather();
+
   const defaultFormData = useMemo(
     () =>
       (report
         ? {
-            lower: report.lower.toString(),
-            upper: report.upper.toString()
+            lower: report.lower as LowerType,
+            upper: report.upper as UpperType
           }
         : {
             lower: null,
             upper: null
-          }) as Outfit,
+          }) as { upper: UpperType | null; lower: LowerType | null },
     [report]
   );
-  const [formData, setFormData] = useState<Outfit>(defaultFormData);
-  const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
 
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target;
-    setFormData({ ...formData, [name]: value });
+  const [formData, setFormData] = useState<{
+    upper: UpperType | null;
+    lower: LowerType | null;
+  }>(defaultFormData);
+  const [isPending, startTransition] = useTransition();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.upper || !formData.lower) {
+      toast.error('Elegí una prenda de arriba y una de abajo');
+      return;
+    }
+
+    const validOutfit: Outfit = {
+      upper: formData.upper,
+      lower: formData.lower
+    };
+
+    startTransition(async () => {
+      if (!report) {
+        const snapshot = weather ? buildWeatherSnapshot(weather) : null;
+        const res = await Submit(validOutfit, snapshot);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success('Outfit registrado con éxito');
+        setFormData({ lower: null, upper: null });
+      } else {
+        if (
+          report.lower === validOutfit.lower &&
+          report.upper === validOutfit.upper
+        ) {
+          toast.info('Sin cambios. Cerrando edición.');
+        } else {
+          const res = await Edit(validOutfit, report.id);
+          if (!res.ok) {
+            toast.error(res.error);
+            return;
+          }
+          toast.success('Respuesta editada con éxito');
+        }
+      }
+      onSubmit();
+    });
   };
 
   return (
-    <form
-      ref={formRef}
-      action={async () => {
-        try {
-          if (!report) {
-            await Submit(formData);
-            Toast.fire({
-              title: 'Outfit registrado con éxito',
-              icon: 'success'
-            });
-            router.push('/app/ask');
-          } else {
-            if (
-              report.lower === formData.lower &&
-              report.upper === formData.upper
-            ) {
-              Toast.fire({
-                title: 'No hay cambios. Cerrando edición.',
-                icon: 'info'
-              });
-            } else {
-              await Edit(formData, report.id);
-              Toast.fire({
-                title: 'Respuesta editada con éxito',
-                icon: 'success'
-              });
-            }
-            onSubmit();
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-foreground">Parte de arriba</p>
+        <RadioGroup
+          value={formData.upper ?? ''}
+          onValueChange={val =>
+            setFormData(prev => ({
+              ...prev,
+              upper: val as UpperType
+            }))
           }
-          router.refresh();
-        } catch (error: any) {
-          Toast.fire({
-            title: error?.message || 'Error desconocido',
-            icon: 'error'
-          });
-        } finally {
-          setFormData({
-            lower: null,
-            upper: null
-          });
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+        >
+          {UPPER_OPTIONS.map(opt => {
+            const selected = formData.upper === opt.value;
+            return (
+              <label
+                key={opt.value}
+                htmlFor={`upper-${opt.value}`}
+                className={cn(
+                  'relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-colors',
+                  selected
+                    ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
+                    : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
+                )}
+              >
+                <RadioGroupItem
+                  value={opt.value}
+                  id={`upper-${opt.value}`}
+                  className="sr-only"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium leading-tight text-foreground">
+                    {opt.label}
+                  </p>
+                </div>
+                {selected && (
+                  <Check className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
+                )}
+              </label>
+            );
+          })}
+        </RadioGroup>
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-foreground">Parte de abajo</p>
+        <RadioGroup
+          value={formData.lower ?? ''}
+          onValueChange={val =>
+            setFormData(prev => ({
+              ...prev,
+              lower: val as LowerType
+            }))
+          }
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+        >
+          {LOWER_OPTIONS.map(opt => {
+            const selected = formData.lower === opt.value;
+            return (
+              <label
+                key={opt.value}
+                htmlFor={`lower-${opt.value}`}
+                className={cn(
+                  'relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-colors',
+                  selected
+                    ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
+                    : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
+                )}
+              >
+                <RadioGroupItem
+                  value={opt.value}
+                  id={`lower-${opt.value}`}
+                  className="sr-only"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium leading-tight text-foreground">
+                    {opt.label}
+                  </p>
+                </div>
+                {selected && (
+                  <Check className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
+                )}
+              </label>
+            );
+          })}
+        </RadioGroup>
+      </div>
+
+      <Button
+        type="submit"
+        size="lg"
+        disabled={
+          isPending ||
+          !formData.upper ||
+          !formData.lower ||
+          (!report && !weather)
         }
-      }}
-      onReset={() => setFormData(defaultFormData)}
-    >
-      <h2 className="text-lg font-semibold leading-7 text-white mb-2">
-        ¿Qué llevas puesto ahora?
-      </h2>
-      <div className="space-y-5">
-        <div className="border-b border-white/10 pb-6">
-          <h2 className="text-base font-semibold leading-7 text-white">
-            Parte de arriba
-          </h2>
-          <div className="space-y-10">
-            <fieldset>
-              <div className="mt-6 space-y-6">
-                <div className="flex items-center gap-x-3">
-                  <input
-                    id={Clothes.Upper.shirt.value}
-                    value={Clothes.Upper.shirt.value}
-                    name={Clothes.Upper.value}
-                    defaultChecked={
-                      formData.upper === Clothes.Upper.shirt.value
-                    }
-                    onChange={handleInputChange}
-                    type="radio"
-                    required
-                    className="h-4 w-4 border-white/10 bg-white/5 text-indigo-600 focus:ring-indigo-600 focus:ring-offset-gray-900"
-                  />
-                  <label
-                    htmlFor={Clothes.Upper.shirt.value}
-                    className="block text-sm font-medium leading-6 text-white"
-                  >
-                    {Clothes.Upper.shirt.displayName}
-                  </label>
-                </div>
-                <div className="flex items-center gap-x-3">
-                  <input
-                    id={Clothes.Upper.hoodie.value}
-                    value={Clothes.Upper.hoodie.value}
-                    name={Clothes.Upper.value}
-                    type="radio"
-                    required
-                    className="h-4 w-4 border-white/10 bg-white/5 text-indigo-600 focus:ring-indigo-600 focus:ring-offset-gray-900"
-                    onChange={handleInputChange}
-                    defaultChecked={
-                      formData.upper === Clothes.Upper.hoodie.value
-                    }
-                  />
-                  <label
-                    htmlFor={Clothes.Upper.hoodie.value}
-                    className="block text-sm font-medium leading-6 text-white"
-                  >
-                    {Clothes.Upper.hoodie.displayName}
-                  </label>
-                </div>
-                <div className="flex items-center gap-x-3">
-                  <input
-                    id={Clothes.Upper.jacket.value}
-                    value={Clothes.Upper.jacket.value}
-                    name={Clothes.Upper.value}
-                    type="radio"
-                    required
-                    onChange={handleInputChange}
-                    defaultChecked={
-                      formData.upper === Clothes.Upper.jacket.value
-                    }
-                    className="h-4 w-4 border-white/10 bg-white/5 text-indigo-600 focus:ring-indigo-600 focus:ring-offset-gray-900"
-                  />
-                  <label
-                    htmlFor={Clothes.Upper.jacket.value}
-                    className="block text-sm font-medium leading-6 text-white"
-                  >
-                    {Clothes.Upper.jacket.displayName}
-                  </label>
-                </div>
-              </div>
-            </fieldset>
-          </div>
-        </div>
-
-        <div className="border-b border-white/10 pb-12">
-          <h2 className="text-base font-semibold leading-7 text-white">
-            Parte de abajo
-          </h2>
-
-          <div className="space-y-10">
-            <fieldset>
-              <div className="mt-6 space-y-6">
-                <div className="flex items-center gap-x-3">
-                  <input
-                    id={Clothes.Lower.shorts.value}
-                    value={Clothes.Lower.shorts.value}
-                    name={Clothes.Lower.value}
-                    onChange={handleInputChange}
-                    defaultChecked={
-                      formData.lower === Clothes.Lower.shorts.value
-                    }
-                    type="radio"
-                    required
-                    className="h-4 w-4 border-white/10 bg-white/5 text-indigo-600 focus:ring-indigo-600 focus:ring-offset-gray-900"
-                  />
-                  <label
-                    htmlFor={Clothes.Lower.shorts.value}
-                    className="block text-sm font-medium leading-6 text-white"
-                  >
-                    {Clothes.Lower.shorts.displayName}
-                  </label>
-                </div>
-                <div className="flex items-center gap-x-3">
-                  <input
-                    id={Clothes.Lower.pants.value}
-                    value={Clothes.Lower.pants.value}
-                    name={Clothes.Lower.value}
-                    type="radio"
-                    onChange={handleInputChange}
-                    defaultChecked={
-                      formData.lower === Clothes.Lower.pants.value
-                    }
-                    required
-                    className="h-4 w-4 border-white/10 bg-white/5 text-indigo-600 focus:ring-indigo-600 focus:ring-offset-gray-900"
-                  />
-                  <label
-                    htmlFor={Clothes.Lower.pants.value}
-                    className="block text-sm font-medium leading-6 text-white"
-                  >
-                    {Clothes.Lower.pants.displayName}
-                  </label>
-                </div>
-              </div>
-            </fieldset>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-1 sm:gap-3">
-        <FormButton variant="primary" type="submit">
-          Enviar
-        </FormButton>
-      </div>
+        className="w-full sm:w-auto"
+      >
+        {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+        {report
+          ? 'Guardar cambios'
+          : !weather
+          ? 'Cargando clima...'
+          : 'Registrar outfit'}
+      </Button>
     </form>
   );
 }

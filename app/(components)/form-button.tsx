@@ -1,37 +1,40 @@
 'use client';
+
+import { Loader2 } from 'lucide-react';
 import React, { type JSX } from 'react';
 import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/ui/button';
 
 export default function FormButton({
   children,
-  variant,
-  type = 'button',
-  disabled = false
+  variant = 'primary',
+  type = 'submit',
+  disabled = false,
+  className = ''
 }: {
   children: React.ReactNode;
-  variant: 'primary' | 'secondary' | 'danger';
-  type?: 'submit' | 'reset' | 'button';
+  variant?: 'primary' | 'danger' | 'secondary';
+  type?: 'submit' | 'button' | 'reset';
   disabled?: boolean;
+  className?: string;
 }): JSX.Element {
   const { pending } = useFormStatus();
-  const classByVariant = () => {
-    switch (variant) {
-      case 'primary':
-        return 'disabled:bg-indigo-600/30 disabled:cursor-not-allowed disabled:opacity-80 mt-3 inline-flex w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
-      case 'secondary':
-        return 'disabled:bg-white/80 disabled:cursor-not-allowed disabled:opacity-50 mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50';
-      case 'danger':
-        return 'disabled:bg-red-600/30 disabled:cursor-not-allowed disabled:opacity-80 mt-3 inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600';
-    }
-  };
+  const mappedVariant =
+    variant === 'danger'
+      ? 'destructive'
+      : variant === 'secondary'
+      ? 'secondary'
+      : 'default';
 
   return (
-    <button
+    <Button
       type={type}
+      variant={mappedVariant}
       disabled={disabled || pending}
-      className={classByVariant()}
+      className={className}
     >
+      {pending && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
-    </button>
+    </Button>
   );
 }

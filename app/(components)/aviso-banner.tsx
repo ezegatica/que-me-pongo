@@ -1,8 +1,5 @@
 'use client';
-import {
-  ExclamationTriangleIcon,
-  XMarkIcon
-} from '@heroicons/react/24/outline';
+import { AlertTriangle, X } from 'lucide-react';
 import React, { type JSX } from 'react';
 
 export default function AvisoBanner({ aviso }: { aviso: string }): JSX.Element {
@@ -37,40 +34,25 @@ export default function AvisoBanner({ aviso }: { aviso: string }): JSX.Element {
     localStorage.setItem('lastAviso', aviso);
   }
 
+  if (!aviso || hideAviso) return <></>;
+
   return (
-    <>
-      {aviso && !hideAviso && (
-        <div className="absolute items-center bottom-1 z-50 mx-auto rounded-md left-5 right-5 sm:right-28 sm:left-28 md:left-48 md:right-48 lg:right-96 lg:left-96 m-auto border-l-4 border-yellow-400 bg-yellow-50 p-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <ExclamationTriangleIcon
-                className="h-6 w-6 text-yellow-400"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="ml-3">
-              <p className="text-md text-yellow-700">
-                <span className="font-medium text-yellow-700 underline mr-2">
-                  Aviso!
-                </span>
-                {aviso.toString()}
-              </p>
-            </div>
-            <div className="ml-auto pl-3">
-              <div className="-mx-1.5 -my-1.5">
-                <button
-                  type="button"
-                  onClick={() => hideAvisoHandler()}
-                  className="inline-flex rounded-md bg-yellow-50 p-1.5 text-yellow-500 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-yellow-600 focus:ring-offset-2 focus:ring-offset-yellow-50"
-                >
-                  <span className="sr-only">Cerrar</span>
-                  <XMarkIcon className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-amber-500/40 bg-amber-50 p-3.5 text-amber-950 shadow-lg dark:bg-amber-950/90 dark:text-amber-100">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <p className="flex-1 text-sm leading-5">
+          <span className="mr-1.5 font-semibold">Aviso:</span>
+          {aviso}
+        </p>
+        <button
+          type="button"
+          onClick={hideAvisoHandler}
+          className="rounded-md p-1 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+          aria-label="Cerrar aviso"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
   );
 }

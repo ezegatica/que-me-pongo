@@ -1,107 +1,92 @@
+import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
-import { classNames } from '../../utils';
 import { Content, Header, Title } from '@components/headers';
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
 
-const actions = [
+const faqs = [
   {
-    title: '¿Como instalo la aplicación para celulares?',
-    href: '/instalacion.mp4',
-    description:
-      'Para instalar la aplicación para celulares puedes seguir el instructivo en cliqueando aquí.',
-    action:
-      'Sino, puedes dirigirte a Configuración del sitio > Instalar "¿Que me pongo?"'
-  },
-  {
-    title: '¿Como registro una prenda?',
+    title: '¿Cómo funciona la recomendación?',
     href: '/app',
     description:
-      'Para registrar la ropa que te pusiste, debes ir al formulario de registro de prendas.',
-    action: 'Puedes hacerlo yendo a Menu > Registro'
+      'El algoritmo compara la sensación térmica actual (y viento/humedad) contra tus registros pasados dándole más peso a los más recientes y a los que marcaste como "Justo".'
+  },
+  {
+    title: '¿Para qué sirven los perfiles?',
+    href: '/app/settings#perfiles',
+    description:
+      'Podés tener hasta 5 perfiles (por ejemplo: Día a día, Gym, Salida o Playa). Si un perfil nuevo todavía tiene pocos datos, usa temporalmente tu perfil principal.'
+  },
+  {
+    title: '¿Cómo funciona el feedback rápido?',
+    href: '/app',
+    description:
+      'Al día siguiente de registrar tu ropa te preguntamos si tuviste frío, calor o estuviste justo. Eso calibra tus futuras sugerencias automáticamente.'
+  },
+  {
+    title: '¿Cómo funciona "Mis viajes"?',
+    href: '/app/viajes',
+    description:
+      'Guardá tus viajes futuros con ciudad y fechas. Dentro de los 16 días previos ves el pronóstico real y la valija sugerida; antes de eso usamos datos históricos del año pasado.'
+  },
+  {
+    title: '¿Cómo comparo mi perfil térmico?',
+    href: '/app/respuestas',
+    description:
+      'En Mis respuestas → Mi perfil térmico podés ver en qué temperatura promedio usás cada prenda comparado con el promedio anónimo de todos los usuarios.'
   },
   {
     title: 'Registré las prendas equivocadas',
     href: '/app/respuestas',
     description:
-      '¿Saliste y te diste cuenta que hacía mas frío o más calor? No pasa nada, podes cambiar o hasta eliminar la respuesta que habias declarado.',
-    action:
-      'Puedes hacerlo yendo a Menu > Mis Respuestas y toca en el boton de "Editar"'
+      'Entrá a Mis respuestas y tocá Editar o Eliminar en la tarjeta correspondiente.'
   },
   {
-    title: 'Quiero cambiar la ciudad en la que estoy',
+    title: 'Quiero cambiar mi ciudad actual',
     href: '/app/settings#ubicacion',
     description:
-      '¿Te fuiste de viaje a otra ciudad y queres seguir usando la aplicación? ¿Estás en otro lado de tu habitual? No pasa nada, podes cambiar tu ubicacion para recibir el pronostico de donde sea que estés!',
-    action:
-      'Puedes hacerlo yendo a Menu > Configuración y bajando hasta "Ubicación"'
+      'Desde Configuración → Ubicación podés buscar cualquier ciudad o usar tu ubicación actual.'
   },
   {
-    title:
-      'Voy a salir por algunas horas, ¿Como hago para saber que ropa llevar?',
-    href: '/app/salida',
+    title: '¿Cómo instalo la app en el celular?',
+    href: '/instalacion.mp4',
     description:
-      'Si tenes planeado salir por algunas horas, puede ser que la temperatura cambie y debas llevar algo más. Puedes usar la funcionalidad de "Planificar salida" para recibir recomendaciones dado un rango de horas.',
-    action: 'Puedes hacerlo yendo a Menu > Planificar salida'
-  },
-  {
-    title: 'Tengo problemas al encontrar mi ciudad',
-    href: '/app/settings#ubicacion',
-    description:
-      'En caso de que no encuentres tu ciudad en la pestaña de Ubicación, puedes elegir una ciudad mas cercana para recibir el pronostico y las recomendaciones lo mas acertado posible.'
+      'Seguí el video instructivo o tocá "Instalar ¿Qué me pongo?" desde el menú de tu navegador.'
   }
 ];
 
-export default function MisRespuestas(): JSX.Element {
+export default function AyudaPage(): JSX.Element {
   return (
-    <>
+    <div>
       <Header>
-        <Title>Ayuda - Preguntas frecuentes</Title>
+        <Title>Ayuda · Preguntas frecuentes</Title>
       </Header>
       <Content>
-        <div className="overflow-hidden rounded-lg shadow grid grid-cols-1 gap-px divide-y-0 gap-y-2">
-          {actions.map((item, itemIdx) => (
-            <div
-              key={item.title}
-              className={classNames(
-                itemIdx === 0 ? 'rounded-t-lg rounded-tl-lg rounded-tr-lg' : '',
-                itemIdx === actions.length - 1
-                  ? 'rounded-b-lg rounded-bl-lg rounded-br-lg'
-                  : '',
-                'group relative bg-black/20 p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-indigo-500 w-full'
-              )}
-            >
-              <div className="mt-8">
-                <h3 className="text-base font-semibold leading-6 text-white">
-                  <Link
-                    href={item.href}
-                    className="focus:outline-none"
-                    scroll={false}
-                  >
-                    <span className="absolute inset-0" aria-hidden="true" />
-                    {item.title}
-                  </Link>
-                </h3>
-                <p className="mt-2 text-sm text-gray-400">{item.description}</p>
-                <p className="mt-0.5 text-sm font-bold text-gray-400">
-                  {item.action}
-                </p>
-              </div>
-              <span
-                className="pointer-events-none absolute right-6 top-6 text-gray-300 group-hover:text-gray-600"
-                aria-hidden="true"
-              >
-                <svg
-                  className="h-6 w-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M20 4h1a1 1 0 00-1-1v1zm-1 12a1 1 0 102 0h-2zM8 3a1 1 0 000 2V3zM3.293 19.293a1 1 0 101.414 1.414l-1.414-1.414zM19 4v12h2V4h-2zm1-1H8v2h12V3zm-.707.293l-16 16 1.414 1.414 16-16-1.414-1.414z" />
-                </svg>
-              </span>
-            </div>
+        <div className="mx-auto grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+          {faqs.map(item => (
+            <Link key={item.title} href={item.href} className="group block">
+              <Card className="h-full transition-colors group-hover:border-indigo-500/40 group-hover:bg-card/90">
+                <CardHeader className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-sm leading-snug">
+                      {item.title}
+                    </CardTitle>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-indigo-300" />
+                  </div>
+                  <CardDescription className="text-xs leading-relaxed">
+                    {item.description}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
           ))}
         </div>
       </Content>
-    </>
+    </div>
   );
 }
