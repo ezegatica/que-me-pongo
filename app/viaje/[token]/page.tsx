@@ -1,4 +1,5 @@
-import { ArrowRight, CalendarDays, MapPin, Plane } from 'lucide-react';
+import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import { prisma } from '@/app/db';
@@ -85,7 +86,13 @@ export default async function SharedTripPage({
             href="/"
             className="inline-flex items-center gap-2 text-sm font-semibold text-foreground"
           >
-            <Plane className="h-4 w-4 text-indigo-500" />
+            <Image
+              src="/qmp.png"
+              alt="¿Qué me pongo?"
+              width={24}
+              height={24}
+              className="h-6 w-6 rounded-md object-contain"
+            />
             ¿Qué me pongo?
           </Link>
           <Badge variant="secondary">Viaje compartido</Badge>
