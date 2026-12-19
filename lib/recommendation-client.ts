@@ -159,10 +159,16 @@ export function computeTripPackingClient(
   let rainyDays = 0;
 
   for (const dr of dayRecommendations) {
-    if (dr.outfitMin.upper === 'hoodie' || dr.outfitMax.upper === 'hoodie') {
+    const needsJacket =
+      dr.outfitMin.upper === 'jacket' || dr.outfitMax.upper === 'jacket';
+    const needsHoodie =
+      needsJacket ||
+      dr.outfitMin.upper === 'hoodie' ||
+      dr.outfitMax.upper === 'hoodie';
+    if (needsHoodie) {
       hoodieDays += 1;
     }
-    if (dr.outfitMin.upper === 'jacket' || dr.outfitMax.upper === 'jacket') {
+    if (needsJacket) {
       jacketDays += 1;
     }
     if (dr.recommendedLower === 'shorts') {
@@ -178,7 +184,7 @@ export function computeTripPackingClient(
   const packing: PackingList = {
     shirt: Math.min(totalDays, 10),
     hoodie:
-      hoodieDays === 0 ? 0 : Math.min(3, Math.max(1, Math.ceil(hoodieDays / 3))),
+      hoodieDays === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(hoodieDays / 3))),
     jacket: jacketDays === 0 ? 0 : Math.min(2, Math.ceil(jacketDays / 5)),
     shorts:
       shortsDays === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(shortsDays / 2))),
