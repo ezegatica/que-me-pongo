@@ -39,6 +39,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     include: { user: true }
   });
 
+  const strictHour = req.nextUrl.searchParams.get('strictHour') === '1';
   const now = new Date();
   let sent = 0;
   let removed = 0;
@@ -49,7 +50,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const localHour = localDate.getUTCHours();
     const localDay = Math.floor(localMs / 86_400_000);
 
-    if (localHour !== sub.hour || sub.lastSentDay === localDay) continue;
+    if (sub.lastSentDay === localDay) continue;
+    if (strictHour && localHour !== sub.hour) continue;
 
     try {
       const url = new URL('https://api.open-meteo.com/v1/forecast');

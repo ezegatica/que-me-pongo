@@ -226,53 +226,58 @@ export function SettingsIntegrations({
               en Vercel.
             </p>
           ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="push-hour">Hora</Label>
-                <select
-                  id="push-hour"
-                  value={pushHour}
-                  onChange={e => setPushHour(Number(e.target.value))}
-                  className="flex h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+            <>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="push-hour">Hora</Label>
+                  <select
+                    id="push-hour"
+                    value={pushHour}
+                    onChange={e => setPushHour(Number(e.target.value))}
+                    className="flex h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                  >
+                    {[6, 7, 8, 9, 10, 11, 12].map(h => (
+                      <option key={h} value={h}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleEnablePush}
                 >
-                  {[6, 7, 8, 9, 10, 11, 12].map(h => (
-                    <option key={h} value={h}>
-                      {String(h).padStart(2, '0')}:00
-                    </option>
-                  ))}
-                </select>
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {pushEndpoint ? 'Actualizar hora' : 'Activar'}
+                </Button>
+                {pushEndpoint && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={handleTestPush}
+                    >
+                      <Send className="h-4 w-4" />
+                      Probar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={isPending}
+                      onClick={handleDisablePush}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      Desactivar
+                    </Button>
+                  </>
+                )}
               </div>
-              <Button
-                type="button"
-                disabled={isPending}
-                onClick={handleEnablePush}
-              >
-                {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {pushEndpoint ? 'Actualizar hora' : 'Activar'}
-              </Button>
-              {pushEndpoint && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isPending}
-                    onClick={handleTestPush}
-                  >
-                    <Send className="h-4 w-4" />
-                    Probar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={isPending}
-                    onClick={handleDisablePush}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    Desactivar
-                  </Button>
-                </>
-              )}
-            </div>
+              <p className="text-xs text-muted-foreground">
+                Envío diario automático alrededor de las 08:00 (GMT-3).
+              </p>
+            </>
           )}
         </CardContent>
       </Card>
