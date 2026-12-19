@@ -10,7 +10,7 @@ import {
   type UpperType,
   ensureUserProfiles
 } from '@/lib/recommendation';
-import type { CityResult } from '@/lib/weather';
+import type { CityResult } from '@/lib/weather-types';
 
 // Constantes
 export const config = {

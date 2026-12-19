@@ -3,17 +3,24 @@ import { Analytics } from '@vercel/analytics/react';
 import type { Metadata, Viewport } from 'next';
 import { Noto_Sans } from 'next/font/google';
 import type { JSX } from 'react';
-import { Toaster } from 'sonner';
+import { AppToaster } from '@/components/app-toaster';
+import { ThemeProvider } from '@/components/theme-provider';
 
-const noto = Noto_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'] });
+const noto = Noto_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700']
+});
 
 export const viewport: Viewport = {
   minimumScale: 1,
   initialScale: 1,
   width: 'device-width',
   viewportFit: 'cover',
-  colorScheme: 'dark',
-  themeColor: '#eee7d8'
+  colorScheme: 'dark light',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f6f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#111827' }
+  ]
 };
 
 export const metadata: Metadata = {
@@ -59,10 +66,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <html lang="es" className={`dark h-full bg-background ${noto.className}`}>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`h-full bg-background ${noto.className}`}
+    >
       <body className="h-full bg-background text-foreground">
-        {children}
-        <Toaster richColors theme="dark" position="bottom-right" />
+        <ThemeProvider>
+          {children}
+          <AppToaster />
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>

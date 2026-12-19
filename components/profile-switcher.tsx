@@ -4,10 +4,7 @@ import type { Profile } from '@prisma/client';
 import { Check, ChevronsUpDown, Loader2, Plus } from 'lucide-react';
 import React, { type JSX, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import {
-  PROFILE_ICON_OPTIONS,
-  ProfileIcon
-} from '@/components/profile-icon';
+import { PROFILE_ICON_OPTIONS, ProfileIcon } from '@/components/profile-icon';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -54,37 +51,33 @@ export function ProfileSwitcher({
       return;
     }
     startTransition(async () => {
-      try {
-        await switchActiveProfile(profileId);
-        const found = profiles.find(p => p.id === profileId);
-        toast.success(`Perfil activo: ${found?.name ?? ''}`);
-        onAfterSelect?.();
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo cambiar el perfil'
-        );
+      const res = await switchActiveProfile(profileId);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      const found = profiles.find(p => p.id === profileId);
+      toast.success(`Perfil activo: ${found?.name ?? ''}`);
+      onAfterSelect?.();
     });
   };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      try {
-        const created = await createProfile({
-          name: newName,
-          icon: newIcon,
-          activate: true
-        });
-        toast.success(`Perfil "${created.name}" creado y activado`);
-        setNewName('');
-        setDialogOpen(false);
-        onAfterSelect?.();
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo crear el perfil'
-        );
+      const res = await createProfile({
+        name: newName,
+        icon: newIcon,
+        activate: true
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success(`Perfil "${res.data.name}" creado y activado`);
+      setNewName('');
+      setDialogOpen(false);
+      onAfterSelect?.();
     });
   };
 
@@ -98,11 +91,14 @@ export function ProfileSwitcher({
             className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-secondary/60 px-3 py-2 text-left text-sm transition hover:bg-secondary disabled:opacity-60"
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-500/15 text-indigo-300">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
                 {isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ProfileIcon name={activeProfile.icon} className="h-3.5 w-3.5" />
+                  <ProfileIcon
+                    name={activeProfile.icon}
+                    className="h-3.5 w-3.5"
+                  />
                 )}
               </span>
               <div className="min-w-0">
@@ -130,7 +126,7 @@ export function ProfileSwitcher({
               />
               <span className="flex-1 truncate">{p.name}</span>
               {p.id === activeProfile.id && (
-                <Check className="h-4 w-4 shrink-0 text-indigo-400" />
+                <Check className="h-4 w-4 shrink-0 text-indigo-500" />
               )}
             </DropdownMenuItem>
           ))}
@@ -141,7 +137,7 @@ export function ProfileSwitcher({
               if (canCreate) setDialogOpen(true);
             }}
           >
-            <Plus className="h-4 w-4 text-indigo-400" />
+            <Plus className="h-4 w-4 text-indigo-500" />
             <span>
               {canCreate ? 'Nuevo perfil' : 'Límite de 5 perfiles alcanzado'}
             </span>
@@ -185,7 +181,7 @@ export function ProfileSwitcher({
                       className={cn(
                         'flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs transition',
                         active
-                          ? 'border-indigo-500 bg-indigo-500/15 text-indigo-200'
+                          ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
                           : 'border-border bg-secondary/40 text-muted-foreground hover:bg-secondary'
                       )}
                     >

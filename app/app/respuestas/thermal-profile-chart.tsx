@@ -1,6 +1,7 @@
 'use client';
 
-import React, { type JSX } from 'react';
+import { useTheme } from 'next-themes';
+import React, { type JSX, useEffect, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -27,6 +28,14 @@ export function ThermalProfileChart({
   stats: ThermalProfileStats;
   profileName: string;
 }): JSX.Element {
+  const { resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isLight = mounted && resolvedTheme === 'light';
   const chartData = stats.garments.map(g => ({
     label: g.label,
     vos: g.userAvg,
@@ -83,28 +92,50 @@ export function ThermalProfileChart({
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
-                    stroke="rgba(148,163,184,0.15)"
+                    stroke={
+                      isLight
+                        ? 'rgba(15,23,42,0.1)'
+                        : 'rgba(148,163,184,0.15)'
+                    }
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: '#9ca3af', fontSize: 12 }}
-                    axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+                    tick={{
+                      fill: isLight ? '#475569' : '#9ca3af',
+                      fontSize: 12
+                    }}
+                    axisLine={{
+                      stroke: isLight
+                        ? 'rgba(15,23,42,0.15)'
+                        : 'rgba(148,163,184,0.2)'
+                    }}
                   />
                   <YAxis
                     unit="°"
-                    tick={{ fill: '#9ca3af', fontSize: 12 }}
-                    axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+                    tick={{
+                      fill: isLight ? '#475569' : '#9ca3af',
+                      fontSize: 12
+                    }}
+                    axisLine={{
+                      stroke: isLight
+                        ? 'rgba(15,23,42,0.15)'
+                        : 'rgba(148,163,184,0.2)'
+                    }}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#171f2e',
-                      border: '1px solid #2b3547',
+                      backgroundColor: isLight ? '#ffffff' : '#171f2e',
+                      border: isLight
+                        ? '1px solid #d5dbe5'
+                        : '1px solid #2b3547',
                       borderRadius: '0.5rem',
-                      color: '#f9fafb',
+                      color: isLight ? '#0f172a' : '#f9fafb',
                       fontSize: '12px'
                     }}
                     formatter={(value: unknown, name: unknown) => [
-                      value !== null && value !== undefined ? `${value}°C` : 'Sin datos',
+                      value !== null && value !== undefined
+                        ? `${value}°C`
+                        : 'Sin datos',
                       name === 'vos' ? 'Vos' : 'Promedio global'
                     ]}
                   />
@@ -116,13 +147,13 @@ export function ThermalProfileChart({
                   />
                   <Bar
                     dataKey="vos"
-                    fill="#6366f1"
+                    fill={isLight ? '#4f46e5' : '#6366f1'}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={38}
                   />
                   <Bar
                     dataKey="promedio"
-                    fill="#eee7d8"
+                    fill={isLight ? '#64748b' : '#eee7d8'}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={38}
                   />

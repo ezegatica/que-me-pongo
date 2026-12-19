@@ -17,6 +17,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import React, { type JSX, useState } from 'react';
 import SsoAvatar from '../(components)/sso-avatar';
 import { ProfileSwitcher } from '@/components/profile-switcher';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import type { SsoProfile } from '@/lib/auth';
@@ -99,23 +100,26 @@ function SidebarContent({
   };
 
   return (
-    <div className="flex h-full flex-col gap-y-5 overflow-y-auto bg-card/60 px-4 py-4">
-      <Link
-        href="/app"
-        onClick={onNavigate}
-        className="flex h-10 shrink-0 items-center gap-2.5 px-2"
-      >
-        <Image
-          className="h-7 w-7 rounded-md object-contain"
-          width={32}
-          height={32}
-          src="/qmp.png"
-          alt="¿Qué me pongo?"
-        />
-        <span className="text-sm font-semibold tracking-tight text-foreground">
-          ¿Qué me pongo?
-        </span>
-      </Link>
+    <div className="flex h-full flex-col gap-y-5 overflow-y-auto bg-card/80 px-4 py-4">
+      <div className="flex h-10 shrink-0 items-center justify-between px-1">
+        <Link
+          href="/app"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 px-1"
+        >
+          <Image
+            className="h-7 w-7 rounded-md object-contain"
+            width={32}
+            height={32}
+            src="/qmp.png"
+            alt="¿Qué me pongo?"
+          />
+          <span className="text-sm font-semibold tracking-tight text-foreground">
+            ¿Qué me pongo?
+          </span>
+        </Link>
+        <ThemeToggle />
+      </div>
 
       <ProfileSwitcher
         profiles={profiles}
@@ -138,7 +142,7 @@ function SidebarContent({
                   className={cn(
                     'flex items-center gap-x-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                     active
-                      ? 'bg-indigo-500/15 text-indigo-200 ring-1 ring-inset ring-indigo-500/30'
+                      ? 'bg-indigo-500/15 text-indigo-700 ring-1 ring-inset ring-indigo-500/30 dark:text-indigo-200'
                       : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                   )}
                 >
@@ -205,7 +209,6 @@ export default function Sidebar({
         </SheetContent>
       </Sheet>
 
-      {/* Desktop static sidebar */}
       <aside className="hidden xl:fixed xl:inset-y-0 xl:left-0 xl:z-40 xl:flex xl:w-72 xl:flex-col xl:border-r xl:border-border">
         <SidebarContent
           user={user}
@@ -214,7 +217,6 @@ export default function Sidebar({
         />
       </aside>
 
-      {/* Mobile / tablet top bar */}
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-sm xl:hidden">
         <button
           type="button"
@@ -225,9 +227,12 @@ export default function Sidebar({
           <Menu className="h-5 w-5" />
           <span className="text-sm font-semibold">¿Qué me pongo?</span>
         </button>
-        <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 text-xs text-muted-foreground">
-          {activeProfile.name}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 text-xs text-muted-foreground">
+            {activeProfile.name}
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
     </>
   );

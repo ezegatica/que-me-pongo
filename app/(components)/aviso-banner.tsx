@@ -37,17 +37,17 @@ export default function AvisoBanner({ aviso }: { aviso: string }): JSX.Element {
   if (!aviso || hideAviso) return <></>;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-amber-500/30 bg-amber-950/90 p-3.5 text-amber-100 shadow-lg backdrop-blur-sm">
+    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-amber-500/40 bg-amber-50 p-3.5 text-amber-950 shadow-lg dark:bg-amber-950/90 dark:text-amber-100">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <p className="flex-1 text-sm leading-5">
-          <span className="mr-1.5 font-semibold text-amber-200">Aviso:</span>
+          <span className="mr-1.5 font-semibold">Aviso:</span>
           {aviso}
         </p>
         <button
           type="button"
           onClick={hideAvisoHandler}
-          className="rounded-md p-1 text-amber-300 hover:bg-amber-900/60"
+          className="rounded-md p-1 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
           aria-label="Cerrar aviso"
         >
           <X className="h-4 w-4" />

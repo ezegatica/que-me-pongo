@@ -27,15 +27,13 @@ export default function ActionButtons({
 
   const handleDelete = () => {
     startTransition(async () => {
-      try {
-        await deleteReport(report.id);
-        toast.success('Respuesta eliminada');
-        setDeleteOpen(false);
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo eliminar'
-        );
+      const res = await deleteReport(report.id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('Respuesta eliminada');
+      setDeleteOpen(false);
     });
   };
 
@@ -44,7 +42,7 @@ export default function ActionButtons({
       <button
         type="button"
         onClick={() => setEditOpen(true)}
-        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground"
+        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
       >
         <Pencil className="h-3.5 w-3.5" />
         Editar
@@ -53,7 +51,7 @@ export default function ActionButtons({
       <button
         type="button"
         onClick={() => setDeleteOpen(true)}
-        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-red-500/10 hover:text-red-300"
+        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-300"
       >
         <Trash2 className="h-3.5 w-3.5" />
         Eliminar

@@ -11,8 +11,11 @@ import {
   PopoverContent,
   PopoverTrigger
 } from '@/components/ui/popover';
-import { reverseSearchCityApi, searchCityApi } from '@/app/app/settings/actions';
-import type { CityResult } from '@/lib/weather';
+import {
+  reverseSearchCityClient,
+  searchCityClient
+} from '@/lib/weather-client';
+import type { CityResult } from '@/lib/weather-types';
 
 export function CityPicker({
   value,
@@ -39,14 +42,14 @@ export function CityPicker({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const data = await searchCityApi(trimmed);
+        const data = await searchCityClient(trimmed);
         setResults(data);
       } catch {
         setResults([]);
       } finally {
         setLoading(false);
       }
-    }, 350);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [query, open]);
@@ -60,7 +63,7 @@ export function CityPicker({
     navigator.geolocation.getCurrentPosition(
       async pos => {
         try {
-          const city = await reverseSearchCityApi(
+          const city = await reverseSearchCityClient(
             pos.coords.latitude,
             pos.coords.longitude
           );
@@ -143,7 +146,7 @@ export function CityPicker({
                       {formattedStringByCity(city)}
                     </span>
                     {isSelected && (
-                      <Check className="h-4 w-4 shrink-0 text-indigo-400" />
+                      <Check className="h-4 w-4 shrink-0 text-indigo-500" />
                     )}
                   </button>
                 );

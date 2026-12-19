@@ -18,10 +18,8 @@ import { toast } from 'sonner';
 import SsoAvatar from '../../(components)/sso-avatar';
 import { updateThermalSensitivity, updateUserCity } from './actions';
 import { CityPicker } from '@/components/city-picker';
-import {
-  PROFILE_ICON_OPTIONS,
-  ProfileIcon
-} from '@/components/profile-icon';
+import { PROFILE_ICON_OPTIONS, ProfileIcon } from '@/components/profile-icon';
+import { ThemeSelector } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,8 +38,8 @@ import {
 } from '@/lib/profile-actions';
 import { cn } from '@/lib/utils';
 import type { SsoProfile } from '@/lib/auth';
-import type { ThermalSensitivity } from '@/lib/recommendation';
-import type { CityResult } from '@/lib/weather';
+import type { ThermalSensitivity } from '@/lib/recommendation-client';
+import type { CityResult } from '@/lib/weather-types';
 
 const MAX_PROFILES = 5;
 
@@ -78,75 +76,63 @@ export default function SettingsForm({
   const handleSaveCity = (selected: CityResult) => {
     setCity(selected);
     startTransition(async () => {
-      try {
-        await updateUserCity(selected);
-        toast.success(`Ubicación actualizada a ${selected.name}`);
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo actualizar la ubicación'
-        );
+      const res = await updateUserCity(selected);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success(`Ubicación actualizada a ${selected.name}`);
     });
   };
 
   const handleSaveSensitivity = (next: ThermalSensitivity) => {
     setSensitivity(next);
     startTransition(async () => {
-      try {
-        await updateThermalSensitivity(next);
-        toast.success('Sensibilidad térmica guardada');
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo guardar'
-        );
+      const res = await updateThermalSensitivity(next);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('Sensibilidad térmica guardada');
     });
   };
 
   const handleCreateProfile = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      try {
-        const created = await createProfile({
-          name: newProfileName,
-          icon: newProfileIcon,
-          activate: false
-        });
-        toast.success(`Perfil "${created.name}" creado`);
-        setNewProfileName('');
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo crear el perfil'
-        );
+      const res = await createProfile({
+        name: newProfileName,
+        icon: newProfileIcon,
+        activate: false
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success(`Perfil "${res.data.name}" creado`);
+      setNewProfileName('');
     });
   };
 
   const handleSwitchProfile = (id: number) => {
     startTransition(async () => {
-      try {
-        await switchActiveProfile(id);
-        toast.success('Perfil activo actualizado');
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo cambiar el perfil'
-        );
+      const res = await switchActiveProfile(id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('Perfil activo actualizado');
     });
   };
 
   const handleDeleteProfile = (id: number) => {
     startTransition(async () => {
-      try {
-        await deleteProfile(id);
-        toast.success('Perfil eliminado (sus registros pasaron al principal)');
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo eliminar el perfil'
-        );
+      const res = await deleteProfile(id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('Perfil eliminado (sus registros pasaron al principal)');
     });
   };
 
@@ -206,6 +192,19 @@ export default function SettingsForm({
         </CardContent>
       </Card>
 
+      {/* Apariencia */}
+      <Card id="apariencia">
+        <CardHeader>
+          <CardTitle className="text-base">Apariencia</CardTitle>
+          <CardDescription>
+            Elegí modo claro, oscuro o seguí la configuración de tu dispositivo.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ThemeSelector />
+        </CardContent>
+      </Card>
+
       {/* Ubicación */}
       <Card id="ubicacion">
         <CardHeader>
@@ -245,7 +244,7 @@ export default function SettingsForm({
                   'flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm font-medium transition',
                   active
                     ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
-                    : 'border-border bg-secondary/30 text-muted-foreground hover:bg-secondary/60'
+                    : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70'
                 )}
               >
                 <opt.Icon className="h-4 w-4" />
@@ -274,21 +273,19 @@ export default function SettingsForm({
               return (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/30 px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/35 px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-500/15 text-indigo-300">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
                       <ProfileIcon name={p.icon} className="h-4 w-4" />
                     </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{p.name}</span>
-                        {p.isDefault && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            Principal
-                          </Badge>
-                        )}
-                      </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{p.name}</span>
+                      {p.isDefault && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Principal
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -339,7 +336,7 @@ export default function SettingsForm({
                   value={newProfileName}
                   onChange={e => setNewProfileName(e.target.value)}
                   placeholder="Ej: Gym, Salida, Playa..."
-                  className="flex-1 min-w-[160px]"
+                  className="min-w-[160px] flex-1"
                   required
                   minLength={2}
                   maxLength={60}
@@ -348,7 +345,7 @@ export default function SettingsForm({
                   value={newProfileIcon}
                   onChange={e => setNewProfileIcon(e.target.value)}
                   aria-label="Ícono del perfil"
-                  className="h-9 rounded-md border border-input bg-background/60 px-2.5 text-sm text-foreground"
+                  className="h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground"
                 >
                   {PROFILE_ICON_OPTIONS.map(o => (
                     <option key={o.value} value={o.value}>

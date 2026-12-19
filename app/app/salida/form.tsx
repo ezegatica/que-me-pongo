@@ -1,10 +1,9 @@
 'use client';
 
-import { CloudRain, Loader2, Thermometer } from 'lucide-react';
-import React, { type JSX, useState, useTransition } from 'react';
-import { toast } from 'sonner';
+import { CloudRain, Thermometer } from 'lucide-react';
+import React, { type JSX, useMemo, useState } from 'react';
 import { config, getLower, getUpper, round } from '../../utils';
-import { getRangeWeather } from './actions';
+import { useWeather } from '@/components/weather-provider';
 import { WeatherIcon } from '@/components/weather-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,29 +14,25 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
-import type { OutingRecommendation } from '@/lib/recommendation';
+import {
+  type ThermalLookupTable,
+  computeOutingClient
+} from '@/lib/recommendation-client';
 
-export default function SalidaForm(): JSX.Element {
+export default function SalidaForm({
+  table
+}: {
+  table: ThermalLookupTable;
+}): JSX.Element {
+  const { weather, loading, error, refresh } = useWeather();
   const [hoursOut, setHoursOut] = useState(4);
-  const [result, setResult] = useState<OutingRecommendation | null>(null);
-  const [isPending, startTransition] = useTransition();
 
-  const handlePredict = (e: React.FormEvent) => {
-    e.preventDefault();
-    startTransition(async () => {
-      try {
-        const data = await getRangeWeather(hoursOut);
-        setResult(data);
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo calcular la predicción'
-        );
-      }
-    });
-  };
+  const result = useMemo(() => {
+    if (!weather) return null;
+    return computeOutingClient(table, weather, hoursOut);
+  }, [table, weather, hoursOut]);
 
   const needsExtraUpper =
     result && result.outfitLowest.upper !== result.outfitStart.upper;
@@ -50,40 +45,48 @@ export default function SalidaForm(): JSX.Element {
         <CardHeader>
           <CardTitle className="text-base">Duración de tu salida</CardTitle>
           <CardDescription>
-            Elegí cuántas horas vas a estar afuera para revisar el pronóstico
-            horario real.
+            Deslizá para ver al instante qué te conviene llevar según el
+            pronóstico horario real.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handlePredict} className="space-y-6">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Tiempo afuera</span>
-                <span className="text-lg font-semibold tabular-nums text-foreground">
-                  {hoursOut} {hoursOut === 1 ? 'hora' : 'horas'}
-                </span>
-              </div>
-              <Slider
-                min={1}
-                max={config.rateLimits.maxHoursOut}
-                step={1}
-                value={[hoursOut]}
-                onValueChange={([v]) => setHoursOut(v)}
-              />
-              <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
-                <span>1h</span>
-                <span>6h</span>
-                <span>{config.rateLimits.maxHoursOut}h</span>
-              </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Tiempo afuera</span>
+              <span className="text-lg font-semibold tabular-nums text-foreground">
+                {hoursOut} {hoursOut === 1 ? 'hora' : 'horas'}
+              </span>
             </div>
-
-            <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-              {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Calcular recomendación
-            </Button>
-          </form>
+            <Slider
+              min={1}
+              max={config.rateLimits.maxHoursOut}
+              step={1}
+              value={[hoursOut]}
+              onValueChange={([v]) => setHoursOut(v)}
+            />
+            <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+              <span>1h</span>
+              <span>6h</span>
+              <span>{config.rateLimits.maxHoursOut}h</span>
+            </div>
+          </div>
         </CardContent>
       </Card>
+
+      {error && !weather && (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm">
+            <p className="text-muted-foreground">
+              No pudimos obtener el pronóstico horario ahora.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={refresh}>
+              Reintentar
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {loading && !weather && <Skeleton className="h-56 w-full rounded-xl" />}
 
       {result && (
         <div className="space-y-4">
@@ -138,12 +141,12 @@ export default function SalidaForm(): JSX.Element {
               </div>
 
               {!needsExtraUpper && !needsExtraLower ? (
-                <p className="text-sm text-emerald-300">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300">
                   La temperatura se mantiene pareja durante toda tu salida: no
                   necesitás llevar abrigo extra.
                 </p>
               ) : (
-                <p className="text-sm text-indigo-200">
+                <p className="text-sm text-indigo-700 dark:text-indigo-200">
                   Más tarde refresca: considerá sumar{' '}
                   <strong>
                     {getUpper(result.outfitLowest.upper).displayName}
@@ -168,14 +171,14 @@ export default function SalidaForm(): JSX.Element {
                 {result.hourly.map(h => (
                   <div
                     key={h.time}
-                    className="flex min-w-[74px] flex-col items-center gap-1.5 rounded-lg border border-border bg-secondary/30 p-3 text-center"
+                    className="flex min-w-[74px] flex-col items-center gap-1.5 rounded-lg border border-border bg-secondary/35 p-3 text-center"
                   >
                     <span className="text-xs font-medium tabular-nums text-muted-foreground">
                       {h.hourLabel}
                     </span>
                     <WeatherIcon
                       name={h.info.icon}
-                      className="h-5 w-5 text-indigo-300"
+                      className="h-5 w-5 text-indigo-500 dark:text-indigo-300"
                     />
                     <span className="text-base font-semibold tabular-nums">
                       {round(h.temp)}°
@@ -184,7 +187,7 @@ export default function SalidaForm(): JSX.Element {
                       ST {round(h.apparentTemp)}°
                     </span>
                     {h.precipProb >= 15 && (
-                      <span className="text-[10px] tabular-nums text-sky-400">
+                      <span className="text-[10px] tabular-nums text-sky-600 dark:text-sky-400">
                         {h.precipProb}%
                       </span>
                     )}

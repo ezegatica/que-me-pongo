@@ -10,7 +10,7 @@ import {
   Snowflake,
   Sun
 } from 'lucide-react';
-import type { WeatherIconName } from '@/lib/weather';
+import type { WeatherIconName } from '@/lib/weather-types';
 
 const ICON_MAP: Record<WeatherIconName, typeof Sun> = {
   sun: Sun,

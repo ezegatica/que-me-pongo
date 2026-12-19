@@ -4,11 +4,18 @@ import type { Report } from '@prisma/client';
 import { Check, Loader2 } from 'lucide-react';
 import React, { type JSX, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { Clothes, type LowerType, type Outfit, type UpperType } from '../../utils';
+import {
+  Clothes,
+  type LowerType,
+  type Outfit,
+  type UpperType
+} from '../../utils';
 import { Edit, Submit } from './actions';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useWeather } from '@/components/weather-provider';
 import { cn } from '@/lib/utils';
+import { buildWeatherSnapshot } from '@/lib/weather-types';
 
 const UPPER_OPTIONS: Array<{ value: UpperType; label: string; hint: string }> = [
   {
@@ -48,6 +55,8 @@ export default function WeatherForm({
   report?: Report;
   onSubmit?: () => void;
 }): JSX.Element {
+  const { weather } = useWeather();
+
   const defaultFormData = useMemo(
     () =>
       (report
@@ -58,7 +67,7 @@ export default function WeatherForm({
         : {
             lower: null,
             upper: null
-          }) as Outfit,
+          }) as { upper: UpperType | null; lower: LowerType | null },
     [report]
   );
 
@@ -81,28 +90,31 @@ export default function WeatherForm({
     };
 
     startTransition(async () => {
-      try {
-        if (!report) {
-          await Submit(validOutfit);
-          toast.success('Outfit registrado con éxito');
-          setFormData({ lower: null, upper: null });
-        } else {
-          if (
-            report.lower === validOutfit.lower &&
-            report.upper === validOutfit.upper
-          ) {
-            toast.info('Sin cambios. Cerrando edición.');
-          } else {
-            await Edit(validOutfit, report.id);
-            toast.success('Respuesta editada con éxito');
-          }
+      if (!report) {
+        const snapshot = weather ? buildWeatherSnapshot(weather) : null;
+        const res = await Submit(validOutfit, snapshot);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
         }
-        onSubmit();
-      } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : 'Error al guardar'
-        );
+        toast.success('Outfit registrado con éxito');
+        setFormData({ lower: null, upper: null });
+      } else {
+        if (
+          report.lower === validOutfit.lower &&
+          report.upper === validOutfit.upper
+        ) {
+          toast.info('Sin cambios. Cerrando edición.');
+        } else {
+          const res = await Edit(validOutfit, report.id);
+          if (!res.ok) {
+            toast.error(res.error);
+            return;
+          }
+          toast.success('Respuesta editada con éxito');
+        }
       }
+      onSubmit();
     });
   };
 
@@ -130,7 +142,7 @@ export default function WeatherForm({
                   'relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-colors',
                   selected
                     ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
-                    : 'border-border bg-secondary/30 text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                    : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
                 )}
               >
                 <RadioGroupItem
@@ -147,7 +159,7 @@ export default function WeatherForm({
                   </p>
                 </div>
                 {selected && (
-                  <Check className="h-4 w-4 shrink-0 text-indigo-400" />
+                  <Check className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
                 )}
               </label>
             );
@@ -177,7 +189,7 @@ export default function WeatherForm({
                   'relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition-colors',
                   selected
                     ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
-                    : 'border-border bg-secondary/30 text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                    : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
                 )}
               >
                 <RadioGroupItem
@@ -194,7 +206,7 @@ export default function WeatherForm({
                   </p>
                 </div>
                 {selected && (
-                  <Check className="h-4 w-4 shrink-0 text-indigo-400" />
+                  <Check className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
                 )}
               </label>
             );
@@ -205,11 +217,20 @@ export default function WeatherForm({
       <Button
         type="submit"
         size="lg"
-        disabled={isPending || !formData.upper || !formData.lower}
+        disabled={
+          isPending ||
+          !formData.upper ||
+          !formData.lower ||
+          (!report && !weather)
+        }
         className="w-full sm:w-auto"
       >
         {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-        {report ? 'Guardar cambios' : 'Registrar outfit'}
+        {report
+          ? 'Guardar cambios'
+          : !weather
+          ? 'Cargando clima...'
+          : 'Registrar outfit'}
       </Button>
     </form>
   );

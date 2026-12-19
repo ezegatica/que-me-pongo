@@ -29,26 +29,24 @@ export function PastFeedbackCard({
 
   const send = (feedback: 'cold' | 'ok' | 'hot' | 'skipped') => {
     startTransition(async () => {
-      try {
-        await submitComfortFeedback(reportId, feedback);
-        setHidden(true);
-        if (feedback !== 'skipped') {
-          toast.success('¡Gracias! Ajustamos tus próximas recomendaciones.');
-        }
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'No se pudo guardar tu feedback'
-        );
+      const res = await submitComfortFeedback(reportId, feedback);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setHidden(true);
+      if (feedback !== 'skipped') {
+        toast.success('¡Gracias! Ajustamos tus próximas recomendaciones.');
       }
     });
   };
 
   return (
-    <Card className="border-indigo-500/25 bg-indigo-950/20">
+    <Card className="border-indigo-500/25 bg-indigo-500/5 dark:bg-indigo-950/20">
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-indigo-300">
+            <p className="text-xs font-medium uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
               Feedback rápido {profileName ? `· ${profileName}` : ''}
             </p>
             <p className="text-sm text-foreground">
@@ -75,7 +73,7 @@ export function PastFeedbackCard({
             variant="outline"
             disabled={isPending}
             onClick={() => send('cold')}
-            className="border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20"
+            className="border-sky-500/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:text-sky-200"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -90,7 +88,7 @@ export function PastFeedbackCard({
             variant="outline"
             disabled={isPending}
             onClick={() => send('ok')}
-            className="border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+            className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-200"
           >
             <ThumbsUp className="h-3.5 w-3.5" />
             Justo
@@ -101,7 +99,7 @@ export function PastFeedbackCard({
             variant="outline"
             disabled={isPending}
             onClick={() => send('hot')}
-            className="border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+            className="border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
           >
             <Flame className="h-3.5 w-3.5" />
             Tuve calor

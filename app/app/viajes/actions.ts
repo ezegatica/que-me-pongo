@@ -4,7 +4,41 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
 
-export async function createTrip(input: {
+export type ActionResult<T = undefined> = T extends undefined
+  ? { ok: true } | { ok: false; error: string }
+  : { ok: true; data: T } | { ok: false; error: string };
+
+const MAX_TRIP_DAYS = 60;
+
+function validateTripDates(
+  startStr: string,
+  endStr: string
+):
+  | { ok: true; startDate: Date; endDate: Date }
+  | { ok: false; error: string } {
+  const startDate = new Date(`${startStr}T00:00:00.000Z`);
+  const endDate = new Date(`${endStr}T23:59:59.000Z`);
+
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return { ok: false, error: 'Fechas inválidas' };
+  }
+  if (endDate < startDate) {
+    return {
+      ok: false,
+      error: 'La fecha de regreso debe ser posterior a la de ida'
+    };
+  }
+  const daysDiff = (endDate.getTime() - startDate.getTime()) / 86_400_000;
+  if (daysDiff > MAX_TRIP_DAYS) {
+    return {
+      ok: false,
+      error: `El viaje puede durar como máximo ${MAX_TRIP_DAYS} días`
+    };
+  }
+  return { ok: true, startDate, endDate };
+}
+
+export interface TripInput {
   name: string;
   cityName: string;
   cityCountry: string;
@@ -13,60 +47,121 @@ export async function createTrip(input: {
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
   profileId?: number | null;
-}): Promise<void> {
-  const { user, activeProfile } = await getUser();
-  const trimmedName = input.name.trim();
-  if (trimmedName.length < 2 || trimmedName.length > 100) {
-    throw new Error('El nombre del viaje debe tener entre 2 y 100 caracteres');
-  }
-
-  const startDate = new Date(`${input.startDate}T00:00:00.000Z`);
-  const endDate = new Date(`${input.endDate}T23:59:59.000Z`);
-
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-    throw new Error('Fechas inválidas');
-  }
-  if (endDate < startDate) {
-    throw new Error('La fecha de regreso debe ser posterior a la de ida');
-  }
-  if ((endDate.getTime() - startDate.getTime()) / 86_400_000 > 30) {
-    throw new Error('El viaje puede durar como máximo 30 días');
-  }
-
-  let profileId = activeProfile.id;
-  if (input.profileId) {
-    const owned = await prisma.profile.findFirst({
-      where: { id: input.profileId, userId: user.id }
-    });
-    if (owned) profileId = owned.id;
-  }
-
-  await prisma.trip.create({
-    data: {
-      userId: user.id,
-      profileId,
-      name: trimmedName,
-      cityName: input.cityName,
-      cityCountry: input.cityCountry,
-      cityLat: input.cityLat,
-      cityLon: input.cityLon,
-      startDate,
-      endDate
-    }
-  });
-
-  revalidatePath('/app/viajes');
 }
 
-export async function deleteTrip(tripId: number): Promise<void> {
-  const { user } = await getUser();
-  const trip = await prisma.trip.findFirst({
-    where: { id: tripId, userId: user.id }
-  });
-  if (!trip) {
-    throw new Error('Viaje no encontrado');
-  }
+export async function createTrip(input: TripInput): Promise<ActionResult> {
+  try {
+    const { user, activeProfile } = await getUser();
+    const trimmedName = input.name.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      return {
+        ok: false,
+        error: 'El nombre del viaje debe tener entre 2 y 100 caracteres'
+      };
+    }
 
-  await prisma.trip.delete({ where: { id: trip.id } });
-  revalidatePath('/app/viajes');
+    const dates = validateTripDates(input.startDate, input.endDate);
+    if (!dates.ok) return dates;
+
+    let profileId = activeProfile.id;
+    if (input.profileId) {
+      const owned = await prisma.profile.findFirst({
+        where: { id: input.profileId, userId: user.id }
+      });
+      if (owned) profileId = owned.id;
+    }
+
+    await prisma.trip.create({
+      data: {
+        userId: user.id,
+        profileId,
+        name: trimmedName,
+        cityName: input.cityName,
+        cityCountry: input.cityCountry,
+        cityLat: input.cityLat,
+        cityLon: input.cityLon,
+        startDate: dates.startDate,
+        endDate: dates.endDate
+      }
+    });
+
+    revalidatePath('/app/viajes');
+    return { ok: true };
+  } catch (err) {
+    console.error('createTrip error', err);
+    return { ok: false, error: 'No se pudo guardar el viaje' };
+  }
+}
+
+export async function updateTrip(
+  tripId: number,
+  input: TripInput
+): Promise<ActionResult> {
+  try {
+    const { user, activeProfile } = await getUser();
+    const existing = await prisma.trip.findFirst({
+      where: { id: tripId, userId: user.id }
+    });
+    if (!existing) {
+      return { ok: false, error: 'Viaje no encontrado' };
+    }
+
+    const trimmedName = input.name.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      return {
+        ok: false,
+        error: 'El nombre del viaje debe tener entre 2 y 100 caracteres'
+      };
+    }
+
+    const dates = validateTripDates(input.startDate, input.endDate);
+    if (!dates.ok) return dates;
+
+    let profileId = existing.profileId ?? activeProfile.id;
+    if (input.profileId) {
+      const owned = await prisma.profile.findFirst({
+        where: { id: input.profileId, userId: user.id }
+      });
+      if (owned) profileId = owned.id;
+    }
+
+    await prisma.trip.update({
+      where: { id: existing.id },
+      data: {
+        profileId,
+        name: trimmedName,
+        cityName: input.cityName,
+        cityCountry: input.cityCountry,
+        cityLat: input.cityLat,
+        cityLon: input.cityLon,
+        startDate: dates.startDate,
+        endDate: dates.endDate
+      }
+    });
+
+    revalidatePath('/app/viajes');
+    return { ok: true };
+  } catch (err) {
+    console.error('updateTrip error', err);
+    return { ok: false, error: 'No se pudo actualizar el viaje' };
+  }
+}
+
+export async function deleteTrip(tripId: number): Promise<ActionResult> {
+  try {
+    const { user } = await getUser();
+    const trip = await prisma.trip.findFirst({
+      where: { id: tripId, userId: user.id }
+    });
+    if (!trip) {
+      return { ok: false, error: 'Viaje no encontrado' };
+    }
+
+    await prisma.trip.delete({ where: { id: trip.id } });
+    revalidatePath('/app/viajes');
+    return { ok: true };
+  } catch (err) {
+    console.error('deleteTrip error', err);
+    return { ok: false, error: 'No se pudo eliminar el viaje' };
+  }
 }

@@ -1,57 +1,25 @@
 import type { Profile, Report, User } from '@prisma/client';
 import { prisma } from '@/app/db';
 import type {
-  DailyWeatherPoint,
-  HourlyWeatherPoint,
-  WeatherBundle
-} from '@/lib/weather';
+  ConfidenceLevel,
+  LowerType,
+  OutfitRecommendation,
+  ThermalLookupTable,
+  ThermalSensitivity,
+  UpperType
+} from './recommendation-client';
 
-export type UpperType = 'shirt' | 'hoodie' | 'jacket';
-export type LowerType = 'shorts' | 'pants';
-export type ThermalSensitivity = 'cold' | 'normal' | 'warm';
-export type ConfidenceLevel = 'high' | 'medium' | 'low' | 'initial';
-
-export interface OutfitRecommendation {
-  upper: UpperType;
-  lower: LowerType;
-  confidence: ConfidenceLevel;
-  sampleCount: number;
-  avgTemp: number | null;
-  isInitialSuggestion: boolean;
-  usedFallbackProfile: boolean;
-  fallbackProfileName: string | null;
-}
-
-export interface OutingRecommendation {
-  hoursOut: number;
-  hourly: HourlyWeatherPoint[];
-  startTemp: number;
-  startApparentTemp: number;
-  minSegment: HourlyWeatherPoint;
-  maxSegment: HourlyWeatherPoint;
-  maxPrecipProb: number;
-  outfitStart: OutfitRecommendation;
-  outfitLowest: OutfitRecommendation;
-  outfitHighest: OutfitRecommendation;
-}
-
-export interface TripDayRecommendation {
-  day: DailyWeatherPoint;
-  outfitMin: OutfitRecommendation;
-  outfitMax: OutfitRecommendation;
-  recommendedUpper: UpperType;
-  recommendedLower: LowerType;
-}
-
-export interface PackingList {
-  shirt: number;
-  hoodie: number;
-  jacket: number;
-  shorts: number;
-  pants: number;
-  rainAlert: boolean;
-  rainyDays: number;
-}
+export type {
+  ConfidenceLevel,
+  LowerType,
+  OutingRecommendation,
+  OutfitRecommendation,
+  PackingList,
+  ThermalLookupTable,
+  ThermalSensitivity,
+  TripDayRecommendation,
+  UpperType
+} from './recommendation-client';
 
 export interface GarmentStat {
   key: UpperType | LowerType;
@@ -79,6 +47,8 @@ export interface ThermalProfileStats {
 }
 
 export const MAX_PROFILES_PER_USER = 5;
+const TABLE_MIN_TEMP = -10;
+const TABLE_MAX_TEMP = 45;
 
 function sensitivityOffset(sensitivity: string): number {
   if (sensitivity === 'cold') return 2.5;
@@ -90,7 +60,6 @@ function heuristicOutfit(
   apparentTemp: number,
   sensitivity: string
 ): { upper: UpperType; lower: LowerType } {
-  // Cold-sensitive users feel ~2.5°C colder, so we subtract offset before comparing thresholds
   const adjusted = apparentTemp - sensitivityOffset(sensitivity);
   let upper: UpperType;
   if (adjusted >= 22) {
@@ -150,9 +119,7 @@ interface ReportWithRaw extends Report {
 
 function computeWeightedRecommendation(
   reports: ReportWithRaw[],
-  targetApparentTemp: number,
-  windSpeed?: number,
-  humidity?: number
+  targetApparentTemp: number
 ): {
   upper: UpperType;
   lower: LowerType;
@@ -181,7 +148,6 @@ function computeWeightedRecommendation(
   let weightedTempSum = 0;
 
   for (const r of reports) {
-    // If user later reported they were cold/hot in this outfit, shift its effective temperature
     const feedbackShift =
       r.comfortFeedback === 'cold'
         ? 2.5
@@ -201,22 +167,9 @@ function computeWeightedRecommendation(
 
     const daysAgo = Math.max(0, (now - r.date.getTime()) / 86_400_000);
     const recencyWeight = Math.max(0.25, Math.exp(-daysAgo / 365));
-
-    // Gentle similarity weight for wind and humidity when available
-    let conditionWeight = 1;
-    if (windSpeed !== undefined) {
-      const windDiff = Math.abs(windSpeed - r.rawReport.wind_speed);
-      conditionWeight *= Math.max(0.75, 1 - windDiff / 120);
-    }
-    if (humidity !== undefined) {
-      const humDiff = Math.abs(humidity - r.rawReport.humidity);
-      conditionWeight *= Math.max(0.85, 1 - humDiff / 300);
-    }
-
-    // Verified comfortable reports count slightly more
     const feedbackBoost = r.comfortFeedback === 'ok' ? 1.25 : 1;
 
-    const w = thermalWeight * recencyWeight * conditionWeight * feedbackBoost;
+    const w = thermalWeight * recencyWeight * feedbackBoost;
     totalWeight += w;
     weightedTempSum += effectiveTemp * w;
 
@@ -249,248 +202,166 @@ function computeWeightedRecommendation(
   };
 }
 
-export async function recommendOutfitForConditions({
-  user,
-  profileId,
-  apparentTemp,
-  windSpeed,
-  humidity
+function buildTableFromReports({
+  sensitivity,
+  profile,
+  defaultProfile,
+  primaryReports,
+  defaultReports
 }: {
-  user: User;
-  profileId: number | null;
-  apparentTemp: number;
-  windSpeed?: number;
-  humidity?: number;
-}): Promise<OutfitRecommendation> {
+  sensitivity: string;
+  profile: Profile;
+  defaultProfile: Profile;
+  primaryReports: ReportWithRaw[];
+  defaultReports: ReportWithRaw[];
+}): ThermalLookupTable {
+  const entries: Record<string, OutfitRecommendation> = {};
+  const isSecondary = profile.id !== defaultProfile.id;
+
+  for (let t = TABLE_MIN_TEMP; t <= TABLE_MAX_TEMP; t++) {
+    const primaryResult = computeWeightedRecommendation(primaryReports, t);
+    if (primaryResult && (!isSecondary || primaryReports.length >= 3)) {
+      entries[String(t)] = {
+        ...primaryResult,
+        isInitialSuggestion: false,
+        usedFallbackProfile: false,
+        fallbackProfileName: null
+      };
+      continue;
+    }
+
+    if (isSecondary) {
+      const defaultResult = computeWeightedRecommendation(defaultReports, t);
+      if (defaultResult) {
+        entries[String(t)] = {
+          ...defaultResult,
+          isInitialSuggestion: false,
+          usedFallbackProfile: true,
+          fallbackProfileName: defaultProfile.name
+        };
+        continue;
+      }
+    } else if (primaryResult) {
+      entries[String(t)] = {
+        ...primaryResult,
+        isInitialSuggestion: false,
+        usedFallbackProfile: false,
+        fallbackProfileName: null
+      };
+      continue;
+    }
+
+    const fallback = heuristicOutfit(t, sensitivity);
+    entries[String(t)] = {
+      ...fallback,
+      confidence: 'initial',
+      sampleCount: 0,
+      avgTemp: null,
+      isInitialSuggestion: true,
+      usedFallbackProfile: false,
+      fallbackProfileName: null
+    };
+  }
+
+  return {
+    minTemp: TABLE_MIN_TEMP,
+    maxTemp: TABLE_MAX_TEMP,
+    profileName: profile.name,
+    entries
+  };
+}
+
+export async function buildThermalLookupTable(
+  user: User,
+  profileId: number | null
+): Promise<ThermalLookupTable> {
   const { profiles, defaultProfile } = await ensureUserProfiles(user.id);
   const selectedProfile =
     profiles.find(p => p.id === profileId) ?? defaultProfile;
 
-  const loadReports = (pid: number) =>
-    prisma.report.findMany({
-      where: { userId: user.id, profileId: pid },
-      include: {
-        rawReport: {
-          select: { wind_speed: true, humidity: true, apparent_temp: true }
-        }
-      },
-      orderBy: { date: 'desc' },
-      take: 300
-    });
+  const relevantIds =
+    selectedProfile.id === defaultProfile.id
+      ? [defaultProfile.id]
+      : [selectedProfile.id, defaultProfile.id];
 
-  const primaryReports = await loadReports(selectedProfile.id);
-  const primaryResult = computeWeightedRecommendation(
+  const allReports = await prisma.report.findMany({
+    where: { userId: user.id, profileId: { in: relevantIds } },
+    include: {
+      rawReport: {
+        select: { wind_speed: true, humidity: true, apparent_temp: true }
+      }
+    },
+    orderBy: { date: 'desc' },
+    take: 400
+  });
+
+  const primaryReports = allReports.filter(
+    r => r.profileId === selectedProfile.id
+  );
+  const defaultReports = allReports.filter(
+    r => r.profileId === defaultProfile.id
+  );
+
+  return buildTableFromReports({
+    sensitivity: user.thermalSensitivity,
+    profile: selectedProfile,
+    defaultProfile,
     primaryReports,
-    apparentTemp,
-    windSpeed,
-    humidity
-  );
-
-  if (
-    primaryResult &&
-    (selectedProfile.id === defaultProfile.id || primaryReports.length >= 3)
-  ) {
-    return {
-      ...primaryResult,
-      isInitialSuggestion: false,
-      usedFallbackProfile: false,
-      fallbackProfileName: null
-    };
-  }
-
-  // Fallback to default profile when a secondary profile has fewer than 3 reports
-  if (selectedProfile.id !== defaultProfile.id) {
-    const defaultReports = await loadReports(defaultProfile.id);
-    const defaultResult = computeWeightedRecommendation(
-      defaultReports,
-      apparentTemp,
-      windSpeed,
-      humidity
-    );
-    if (defaultResult) {
-      return {
-        ...defaultResult,
-        isInitialSuggestion: false,
-        usedFallbackProfile: true,
-        fallbackProfileName: defaultProfile.name
-      };
-    }
-  } else if (primaryResult) {
-    return {
-      ...primaryResult,
-      isInitialSuggestion: false,
-      usedFallbackProfile: false,
-      fallbackProfileName: null
-    };
-  }
-
-  // Initial heuristic suggestion when user has no nearby records yet
-  const fallback = heuristicOutfit(apparentTemp, user.thermalSensitivity);
-  return {
-    ...fallback,
-    confidence: 'initial',
-    sampleCount: 0,
-    avgTemp: null,
-    isInitialSuggestion: true,
-    usedFallbackProfile: false,
-    fallbackProfileName: null
-  };
+    defaultReports
+  });
 }
 
-export async function recommendForOuting(
+export async function buildThermalTablesForProfiles(
   user: User,
-  profileId: number | null,
-  weather: WeatherBundle,
-  hoursOutRaw: number
-): Promise<OutingRecommendation> {
-  const hoursOut = Math.min(12, Math.max(1, Math.round(hoursOutRaw)));
-  const slice = weather.hourly.slice(0, hoursOut + 1);
-  const safeSlice = slice.length > 0 ? slice : weather.hourly.slice(0, 1);
+  profiles: Profile[],
+  profileIds: number[]
+): Promise<Record<number, ThermalLookupTable>> {
+  const defaultProfile = profiles.find(p => p.isDefault) ?? profiles[0];
+  const uniqueIds = Array.from(new Set([...profileIds, defaultProfile.id]));
 
-  const minSegment = safeSlice.reduce((min, cur) =>
-    cur.apparentTemp < min.apparentTemp ? cur : min
-  );
-  const maxSegment = safeSlice.reduce((max, cur) =>
-    cur.apparentTemp > max.apparentTemp ? cur : max
-  );
-  const maxPrecipProb = safeSlice.reduce(
-    (max, cur) => Math.max(max, cur.precipProb),
-    0
-  );
+  // Single query for all referenced profiles (eliminates N+1 completely)
+  const allReports = await prisma.report.findMany({
+    where: { userId: user.id, profileId: { in: uniqueIds } },
+    include: {
+      rawReport: {
+        select: { wind_speed: true, humidity: true, apparent_temp: true }
+      }
+    },
+    orderBy: { date: 'desc' },
+    take: 600
+  });
 
-  const [outfitStart, outfitLowest, outfitHighest] = await Promise.all([
-    recommendOutfitForConditions({
-      user,
-      profileId,
-      apparentTemp: weather.current.apparentTemp,
-      windSpeed: weather.current.windSpeed,
-      humidity: weather.current.humidity
-    }),
-    recommendOutfitForConditions({
-      user,
-      profileId,
-      apparentTemp: minSegment.apparentTemp,
-      windSpeed: minSegment.windSpeed
-    }),
-    recommendOutfitForConditions({
-      user,
-      profileId,
-      apparentTemp: maxSegment.apparentTemp,
-      windSpeed: maxSegment.windSpeed
-    })
-  ]);
-
-  return {
-    hoursOut,
-    hourly: safeSlice,
-    startTemp: weather.current.temp,
-    startApparentTemp: weather.current.apparentTemp,
-    minSegment,
-    maxSegment,
-    maxPrecipProb,
-    outfitStart,
-    outfitLowest,
-    outfitHighest
-  };
-}
-
-const UPPER_WARMTH: Record<UpperType, number> = {
-  shirt: 0,
-  hoodie: 1,
-  jacket: 2
-};
-
-export async function recommendForTrip(
-  user: User,
-  profileId: number | null,
-  days: DailyWeatherPoint[]
-): Promise<{
-  dayRecommendations: TripDayRecommendation[];
-  packing: PackingList;
-}> {
-  const dayRecommendations = await Promise.all(
-    days.map(async day => {
-      const [outfitMin, outfitMax] = await Promise.all([
-        recommendOutfitForConditions({
-          user,
-          profileId,
-          apparentTemp: day.apparentMin
-        }),
-        recommendOutfitForConditions({
-          user,
-          profileId,
-          apparentTemp: day.apparentMax
-        })
-      ]);
-      // Choose the warmer upper layer so the user doesn't get caught cold
-      const recommendedUpper =
-        UPPER_WARMTH[outfitMin.upper] >= UPPER_WARMTH[outfitMax.upper]
-          ? outfitMin.upper
-          : outfitMax.upper;
-      const recommendedLower: LowerType =
-        outfitMax.lower === 'shorts' && outfitMin.lower === 'shorts'
-          ? 'shorts'
-          : outfitMax.lower === 'shorts' && day.apparentMin >= 15
-          ? 'shorts'
-          : 'pants';
-
-      return {
-        day,
-        outfitMin,
-        outfitMax,
-        recommendedUpper,
-        recommendedLower
-      };
-    })
-  );
-
-  const totalDays = Math.max(1, dayRecommendations.length);
-  let hoodieDays = 0;
-  let jacketDays = 0;
-  let shortsDays = 0;
-  let pantsDays = 0;
-  let rainyDays = 0;
-
-  for (const dr of dayRecommendations) {
-    if (dr.outfitMin.upper === 'hoodie' || dr.outfitMax.upper === 'hoodie') {
-      hoodieDays += 1;
-    }
-    if (dr.outfitMin.upper === 'jacket' || dr.outfitMax.upper === 'jacket') {
-      jacketDays += 1;
-    }
-    if (dr.recommendedLower === 'shorts') {
-      shortsDays += 1;
-    } else {
-      pantsDays += 1;
-    }
-    if (dr.day.precipProbMax >= 40) {
-      rainyDays += 1;
-    }
+  const byProfile = new Map<number, ReportWithRaw[]>();
+  for (const r of allReports) {
+    if (r.profileId === null) continue;
+    const list = byProfile.get(r.profileId) ?? [];
+    list.push(r);
+    byProfile.set(r.profileId, list);
   }
 
-  // Every day needs a base shirt; hoodies/jackets are reused across days
-  const packing: PackingList = {
-    shirt: Math.min(totalDays, 10),
-    hoodie:
-      hoodieDays === 0 ? 0 : Math.min(3, Math.max(1, Math.ceil(hoodieDays / 3))),
-    jacket: jacketDays === 0 ? 0 : Math.min(2, Math.ceil(jacketDays / 5)),
-    shorts:
-      shortsDays === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(shortsDays / 2))),
-    pants:
-      pantsDays === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(pantsDays / 3))),
-    rainAlert: rainyDays > 0,
-    rainyDays
-  };
+  const defaultReports = byProfile.get(defaultProfile.id) ?? [];
+  const tables: Record<number, ThermalLookupTable> = {};
 
-  return { dayRecommendations, packing };
+  for (const pid of uniqueIds) {
+    const profile = profiles.find(p => p.id === pid) ?? defaultProfile;
+    tables[pid] = buildTableFromReports({
+      sensitivity: user.thermalSensitivity,
+      profile,
+      defaultProfile,
+      primaryReports: byProfile.get(profile.id) ?? [],
+      defaultReports
+    });
+  }
+
+  return tables;
 }
 
 export async function getPendingComfortFeedback(
   userId: string
 ): Promise<(Report & { profile: Profile | null }) | null> {
   const now = Date.now();
-  const minAge = new Date(now - 2 * 60 * 60 * 1000); // At least 2h ago
-  const maxAge = new Date(now - 48 * 60 * 60 * 1000); // Within last 48h
+  const minAge = new Date(now - 2 * 60 * 60 * 1000);
+  const maxAge = new Date(now - 48 * 60 * 60 * 1000);
 
   return prisma.report.findFirst({
     where: {

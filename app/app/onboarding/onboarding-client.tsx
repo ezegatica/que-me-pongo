@@ -16,8 +16,8 @@ import {
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import type { ThermalSensitivity } from '@/lib/recommendation';
-import type { CityResult } from '@/lib/weather';
+import type { ThermalSensitivity } from '@/lib/recommendation-client';
+import type { CityResult } from '@/lib/weather-types';
 
 const SENSITIVITIES: Array<{
   value: ThermalSensitivity;
@@ -61,20 +61,16 @@ export function OnboardingClient({
   const handleFinish = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      try {
-        await completeOnboardingAction({
-          city,
-          thermalSensitivity: sensitivity
-        });
-        toast.success('¡Todo listo! Ya podés empezar.');
-        router.push('/app');
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo guardar tu configuración'
-        );
+      const res = await completeOnboardingAction({
+        city,
+        thermalSensitivity: sensitivity
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('¡Todo listo! Ya podés empezar.');
+      router.push('/app');
     });
   };
 
@@ -107,13 +103,15 @@ export function OnboardingClient({
                       'flex flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition',
                       active
                         ? 'border-indigo-500 bg-indigo-500/15 text-foreground'
-                        : 'border-border bg-secondary/30 text-muted-foreground hover:bg-secondary/60'
+                        : 'border-border bg-secondary/35 text-muted-foreground hover:bg-secondary/70'
                     )}
                   >
                     <item.Icon
                       className={cn(
                         'h-4 w-4',
-                        active ? 'text-indigo-300' : 'text-muted-foreground'
+                        active
+                          ? 'text-indigo-600 dark:text-indigo-300'
+                          : 'text-muted-foreground'
                       )}
                     />
                     <span className="text-sm font-medium text-foreground">

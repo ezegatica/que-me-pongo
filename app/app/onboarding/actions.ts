@@ -3,41 +3,54 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
 import { getUser } from '../../utils';
-import type { ThermalSensitivity } from '@/lib/recommendation';
-import type { CityResult } from '@/lib/weather';
+import type { ThermalSensitivity } from '@/lib/recommendation-client';
+import type { CityResult } from '@/lib/weather-types';
+
+type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function completeOnboardingAction(input: {
   city: CityResult;
   thermalSensitivity: ThermalSensitivity;
-}): Promise<void> {
-  const { user } = await getUser();
-  const valid =
-    input.thermalSensitivity === 'cold' ||
-    input.thermalSensitivity === 'warm' ||
-    input.thermalSensitivity === 'normal'
-      ? input.thermalSensitivity
-      : 'normal';
+}): Promise<ActionResult> {
+  try {
+    const { user } = await getUser();
+    const valid: ThermalSensitivity =
+      input.thermalSensitivity === 'cold' ||
+      input.thermalSensitivity === 'warm'
+        ? input.thermalSensitivity
+        : 'normal';
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      cityName: input.city.name,
-      cityCountry: input.city.country,
-      cityLat: input.city.lat,
-      cityLon: input.city.lon,
-      thermalSensitivity: valid,
-      onboarded: true
-    }
-  });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        cityName: input.city.name,
+        cityCountry: input.city.country,
+        cityLat: input.city.lat,
+        cityLon: input.city.lon,
+        thermalSensitivity: valid,
+        onboarded: true
+      }
+    });
 
-  revalidatePath('/app', 'layout');
+    revalidatePath('/app', 'layout');
+    return { ok: true };
+  } catch (err) {
+    console.error('completeOnboardingAction error', err);
+    return { ok: false, error: 'No se pudo guardar tu configuración' };
+  }
 }
 
-export async function finishOnboardingApi(): Promise<void> {
-  const { user } = await getUser();
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { onboarded: true }
-  });
-  revalidatePath('/app', 'layout');
+export async function finishOnboardingApi(): Promise<ActionResult> {
+  try {
+    const { user } = await getUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { onboarded: true }
+    });
+    revalidatePath('/app', 'layout');
+    return { ok: true };
+  } catch (err) {
+    console.error('finishOnboardingApi error', err);
+    return { ok: false, error: 'No se pudo completar el onboarding' };
+  }
 }
