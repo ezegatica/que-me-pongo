@@ -1,20 +1,15 @@
 import { createGatiMiddleware } from '@gati/auth/nextjs';
 import { gatiAuthConfig } from './lib/auth';
 
-export default createGatiMiddleware({
+export const proxy = createGatiMiddleware({
   ...gatiAuthConfig,
   protectedPaths: ['/app'],
   apiPaths: ['/api'],
-  publicPaths: [
-    '/api/auth',
-    '/api/health/db',
-    '/api/og',
-    '/api/secure/revalidate'
-  ]
+  publicPaths: ['/api/auth', '/api/health/db', '/api/og']
 });
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|workbox-).*)'
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|workbox-).*)'
   ]
 };

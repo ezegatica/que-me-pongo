@@ -1,12 +1,16 @@
 'use server';
 
-import { FutureResponse, getOutfitByFutureWeather, getUser } from '../../utils';
+import { getUser } from '../../utils';
+import {
+  type OutingRecommendation,
+  recommendForOuting
+} from '@/lib/recommendation';
+import { getWeatherData } from '@/lib/weather';
 
 export const getRangeWeather = async (
   hoursOut: number
-): Promise<FutureResponse> => {
-  const { user } = await getUser();
-
-  const outfit = await getOutfitByFutureWeather(user, hoursOut);
-  return outfit;
+): Promise<OutingRecommendation> => {
+  const { user, activeProfile } = await getUser();
+  const weather = await getWeatherData(user.cityLat, user.cityLon);
+  return recommendForOuting(user, activeProfile.id, weather, hoursOut);
 };

@@ -1,86 +1,96 @@
 'use client';
+
+import type { Profile } from '@prisma/client';
 import {
-  Dialog,
-  DialogPanel,
-  Transition,
-  TransitionChild
-} from '@headlessui/react';
-import {
-  Bars3Icon,
-  BeakerIcon,
-  CalendarIcon,
-  ClipboardDocumentIcon,
-  CloudIcon,
-  Cog6ToothIcon,
-  PencilSquareIcon,
-  QuestionMarkCircleIcon,
-  XMarkIcon
-} from '@heroicons/react/24/outline';
+  CalendarClock,
+  ClipboardList,
+  CloudSun,
+  HelpCircle,
+  Home,
+  Menu,
+  Plane,
+  Settings
+} from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { Fragment, type JSX, useState } from 'react';
+import React, { type JSX, useState } from 'react';
 import SsoAvatar from '../(components)/sso-avatar';
-import { classNames } from '../utils';
+import { ProfileSwitcher } from '@/components/profile-switcher';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import type { SsoProfile } from '@/lib/auth';
 
-export default function Sidebar({
-  user
+interface NavItem {
+  name: string;
+  href: string;
+  icon: typeof Home;
+  phoneOnly?: boolean;
+  isActive: (pathname: string) => boolean;
+}
+
+const navigation: NavItem[] = [
+  {
+    name: 'Inicio',
+    href: '/app',
+    icon: Home,
+    isActive: p => p === '/app' || p === '/app/ask'
+  },
+  {
+    name: 'Planificar salida',
+    href: '/app/salida',
+    icon: CalendarClock,
+    isActive: p => p.startsWith('/app/salida')
+  },
+  {
+    name: 'Mis viajes',
+    href: '/app/viajes',
+    icon: Plane,
+    isActive: p => p.startsWith('/app/viajes')
+  },
+  {
+    name: 'Pronóstico',
+    href: '/app/pronostico',
+    icon: CloudSun,
+    phoneOnly: true,
+    isActive: p => p.startsWith('/app/pronostico')
+  },
+  {
+    name: 'Mis respuestas',
+    href: '/app/respuestas',
+    icon: ClipboardList,
+    isActive: p => p.startsWith('/app/respuestas')
+  },
+  {
+    name: 'Ayuda',
+    href: '/app/ayuda',
+    icon: HelpCircle,
+    isActive: p => p.startsWith('/app/ayuda')
+  },
+  {
+    name: 'Configuración',
+    href: '/app/settings',
+    icon: Settings,
+    isActive: p => p.startsWith('/app/settings')
+  }
+];
+
+function SidebarContent({
+  user,
+  profiles,
+  activeProfile,
+  onNavigate
 }: {
   user: SsoProfile | null;
-}): JSX.Element {
+  profiles: Profile[];
+  activeProfile: Profile;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const navigation = [
-    {
-      name: 'Registro',
-      href: '/app',
-      icon: PencilSquareIcon,
-      current: pathname === '/app'
-    },
-    {
-      name: '¿Qué ponerme?',
-      href: '/app/ask',
-      icon: BeakerIcon,
-      current: pathname === '/app/ask'
-    },
-    {
-      name: 'Planificar salida',
-      href: '/app/salida',
-      icon: CalendarIcon,
-      current: pathname === '/app/salida'
-    },
-    {
-      phoneOnly: true,
-      name: 'Pronostico',
-      href: '/app/pronostico',
-      icon: CloudIcon,
-      current: pathname === '/app/pronostico'
-    },
-    {
-      name: 'Mis Respuestas',
-      href: '/app/respuestas',
-      icon: ClipboardDocumentIcon,
-      current: pathname === '/app/respuestas'
-    },
-    {
-      name: 'Ayuda',
-      href: '/app/ayuda',
-      icon: QuestionMarkCircleIcon,
-      current: pathname === '/app/ayuda'
-    },
-    {
-      name: 'Configuración',
-      href: '/app/settings',
-      icon: Cog6ToothIcon,
-      current: pathname === '/app/settings'
-    }
-  ];
-
-  const handleClickUser = () => {
-    setSidebarOpen(false);
+  const handleUserClick = () => {
+    onNavigate?.();
     if (!user) {
       router.push('/api/auth/login?next=/app');
       return;
@@ -89,211 +99,136 @@ export default function Sidebar({
   };
 
   return (
-    <div>
-      <Transition show={sidebarOpen} as={Fragment}>
-        <Dialog
-          as="div"
-          className="relative z-50 xl:hidden"
-          onClose={setSidebarOpen}
-        >
-          <TransitionChild
-            as={Fragment}
-            enter="transition-opacity ease-linear duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity ease-linear duration-300"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-gray-900/80" />
-          </TransitionChild>
+    <div className="flex h-full flex-col gap-y-5 overflow-y-auto bg-card/60 px-4 py-4">
+      <Link
+        href="/app"
+        onClick={onNavigate}
+        className="flex h-10 shrink-0 items-center gap-2.5 px-2"
+      >
+        <Image
+          className="h-7 w-7 rounded-md object-contain"
+          width={32}
+          height={32}
+          src="/qmp.png"
+          alt="¿Qué me pongo?"
+        />
+        <span className="text-sm font-semibold tracking-tight text-foreground">
+          ¿Qué me pongo?
+        </span>
+      </Link>
 
-          <div className="fixed inset-0 flex">
-            <TransitionChild
-              as={Fragment}
-              enter="transition ease-in-out duration-300 transform"
-              enterFrom="-translate-x-full"
-              enterTo="translate-x-0"
-              leave="transition ease-in-out duration-300 transform"
-              leaveFrom="translate-x-0"
-              leaveTo="-translate-x-full"
-            >
-              <DialogPanel className="relative mr-16 flex w-full max-w-xs flex-1">
-                <TransitionChild
-                  as={Fragment}
-                  enter="ease-in-out duration-300"
-                  enterFrom="opacity-0"
-                  enterTo="opacity-100"
-                  leave="ease-in-out duration-300"
-                  leaveFrom="opacity-100"
-                  leaveTo="opacity-0"
-                >
-                  <div className="absolute left-full top-0 flex w-16 justify-center pt-5">
-                    <button
-                      type="button"
-                      className="-m-2.5 p-2.5"
-                      onClick={() => setSidebarOpen(false)}
-                    >
-                      <span className="sr-only">Close sidebar</span>
-                      <XMarkIcon
-                        className="h-6 w-6 text-white"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
-                </TransitionChild>
-                {/* Sidebar component, swap this element with another sidebar if you like */}
-                <div className="flex grow flex-col gap-y-5 overflow-y-auto bg-gray-900 px-6 ring-1 ring-white/10">
-                  <div className="flex h-16 shrink-0 items-center">
-                    <Image
-                      className="h-8 w-auto"
-                      width={32}
-                      height={32}
-                      src="/qmp.png"
-                      alt="Your Company"
-                    />
-                  </div>
-                  <nav className="flex flex-1 flex-col">
-                    <ul role="list" className="flex flex-1 flex-col gap-y-7">
-                      <li>
-                        <ul role="list" className="-mx-2 space-y-1">
-                          {navigation.map(item => (
-                            <li
-                              key={item.name}
-                              className={classNames(
-                                item.phoneOnly ? 'block lg:hidden' : ''
-                              )}
-                            >
-                              <Link
-                                href={item.href}
-                                className={classNames(
-                                  item.current
-                                    ? 'bg-gray-800 text-white'
-                                    : 'text-gray-400 hover:text-white hover:bg-gray-800',
-                                  'group flex gap-x-3 rounded-md p-2 text-sm leading-6 font-semibold'
-                                )}
-                                onClick={() => setSidebarOpen(false)}
-                              >
-                                <item.icon
-                                  className="h-6 w-6 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                {item.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </li>
-                      <li className="-mx-6 mt-auto">
-                        <button
-                          className="flex items-center gap-x-4 px-6 py-3 text-sm font-semibold leading-6 text-white hover:bg-gray-800 w-full"
-                          onClick={handleClickUser}
-                        >
-                          <UserSlot user={user} />
-                        </button>
-                      </li>
-                    </ul>
-                  </nav>
-                </div>
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </Dialog>
-      </Transition>
+      <ProfileSwitcher
+        profiles={profiles}
+        activeProfile={activeProfile}
+        onAfterSelect={onNavigate}
+      />
 
-      {/* Static sidebar for desktop */}
-      <div className="hidden xl:fixed xl:inset-y-0 xl:z-40 xl:flex xl:w-72 xl:flex-col">
-        {/* Sidebar component, swap this element with another sidebar if you like */}
-        <div className="flex grow flex-col gap-y-5 overflow-y-auto bg-black/10 px-6 ring-1 ring-white/5">
-          <div className="flex h-16 shrink-0 items-center">
-            <Image
-              className="h-8 w-auto"
-              width={32}
-              height={32}
-              src="/qmp.png"
-              alt="Your Company"
-            />
-          </div>
-          <nav className="flex flex-1 flex-col">
-            <ul role="list" className="flex flex-1 flex-col gap-y-7">
-              <li>
-                <ul role="list" className="-mx-2 space-y-1">
-                  {navigation.map(item => (
-                    <li
-                      key={item.name}
-                      className={classNames(
-                        item.phoneOnly ? 'block lg:hidden' : ''
-                      )}
-                    >
-                      <Link
-                        href={item.href}
-                        className={classNames(
-                          item.current
-                            ? 'bg-gray-800 text-white'
-                            : 'text-gray-400 hover:text-white hover:bg-gray-800',
-                          'group flex gap-x-3 rounded-md p-2 text-sm leading-6 font-semibold'
-                        )}
-                      >
-                        <item.icon
-                          className="h-6 w-6 shrink-0"
-                          aria-hidden="true"
-                        />
-                        {item.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-              <li className="-mx-6 mt-auto">
+      <nav className="flex flex-1 flex-col">
+        <ul role="list" className="space-y-1">
+          {navigation.map(item => {
+            const active = item.isActive(pathname);
+            return (
+              <li
+                key={item.href}
+                className={cn(item.phoneOnly && 'block lg:hidden')}
+              >
                 <Link
-                  className="flex items-center gap-x-4 px-6 py-3 text-sm font-semibold leading-6 text-white hover:bg-gray-800 w-full"
-                  href="/app/settings"
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    'flex items-center gap-x-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                    active
+                      ? 'bg-indigo-500/15 text-indigo-200 ring-1 ring-inset ring-indigo-500/30'
+                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  )}
                 >
-                  <UserSlot user={user} />
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {item.name}
                 </Link>
               </li>
-            </ul>
-          </nav>
-        </div>
-      </div>
-      <div className="xl:pl-72">
-        <div className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-6 border-b border-white/5 bg-gray-900 px-4 shadow-sm sm:px-6 lg:px-8">
+            );
+          })}
+        </ul>
+
+        <div className="mt-auto border-t border-border pt-3">
           <button
             type="button"
-            className="-m-2.5 p-2.5 text-white xl:hidden"
-            onClick={() => setSidebarOpen(true)}
+            onClick={handleUserClick}
+            className="flex w-full items-center gap-x-3 rounded-lg px-2 py-2 text-left text-sm font-medium text-foreground transition hover:bg-secondary"
           >
-            <span className="sr-only">Open sidebar</span>
-            <Bars3Icon className="h-5 w-5" aria-hidden="true" />
+            {user ? (
+              <>
+                <SsoAvatar
+                  avatarType={user.avatarType}
+                  avatarValue={user.avatarValue}
+                  avatarUrl={user.avatarUrl}
+                  size="sm"
+                />
+                <span className="truncate">
+                  {user.displayName || user.email}
+                </span>
+              </>
+            ) : (
+              <>
+                <SsoAvatar size="sm" />
+                <span>Iniciar sesión</span>
+              </>
+            )}
           </button>
         </div>
-      </div>
+      </nav>
     </div>
   );
 }
 
-const UserSlot = ({ user }: { user: SsoProfile | null }): React.ReactNode => {
-  if (user) {
-    return (
-      <>
-        <SsoAvatar
-          avatarType={user.avatarType}
-          avatarValue={user.avatarValue}
-          avatarUrl={user.avatarUrl}
-          size="sm"
-        />
-        <span className="sr-only">Tu perfil</span>
-        <span aria-hidden="true" className="truncate">
-          {user.displayName || user.email}
-        </span>
-      </>
-    );
-  }
+export default function Sidebar({
+  user,
+  profiles,
+  activeProfile
+}: {
+  user: SsoProfile | null;
+  profiles: Profile[];
+  activeProfile: Profile;
+}): JSX.Element {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
     <>
-      <SsoAvatar size="sm" />
-      <span>Iniciar sesión</span>
+      <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+        <SheetContent side="left" className="p-0">
+          <SidebarContent
+            user={user}
+            profiles={profiles}
+            activeProfile={activeProfile}
+            onNavigate={() => setSidebarOpen(false)}
+          />
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop static sidebar */}
+      <aside className="hidden xl:fixed xl:inset-y-0 xl:left-0 xl:z-40 xl:flex xl:w-72 xl:flex-col xl:border-r xl:border-border">
+        <SidebarContent
+          user={user}
+          profiles={profiles}
+          activeProfile={activeProfile}
+        />
+      </aside>
+
+      {/* Mobile / tablet top bar */}
+      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-sm xl:hidden">
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 rounded-md p-1.5 text-foreground hover:bg-secondary"
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Abrir menú"
+        >
+          <Menu className="h-5 w-5" />
+          <span className="text-sm font-semibold">¿Qué me pongo?</span>
+        </button>
+        <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 text-xs text-muted-foreground">
+          {activeProfile.name}
+        </span>
+      </div>
     </>
   );
-};
+}

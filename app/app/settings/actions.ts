@@ -1,31 +1,31 @@
 'use server';
 
 import { requireAuth } from '@gati/auth/nextjs';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
+import { getUser } from '../../utils';
+import { gatiAuthConfig } from '@/lib/auth';
+import type { ThermalSensitivity } from '@/lib/recommendation';
 import {
-  CityResponse,
-  getUser,
+  type CityResult,
   reverseSearchCity,
   searchCity
-} from '../../utils';
-import { gatiAuthConfig } from '@/lib/auth';
+} from '@/lib/weather';
 
-export const searchCityApi = async (query: string): Promise<CityResponse[]> => {
+export const searchCityApi = async (query: string): Promise<CityResult[]> => {
   await requireAuth(gatiAuthConfig);
-  const city = await searchCity(query);
-  return city;
+  return searchCity(query);
 };
 
 export const reverseSearchCityApi = async (
   lat: number,
   lon: number
-): Promise<CityResponse> => {
+): Promise<CityResult | null> => {
   await requireAuth(gatiAuthConfig);
-  const city = await reverseSearchCity(lat, lon);
-  return city[0];
+  return reverseSearchCity(lat, lon);
 };
 
-export const updateUserCity = async (city: CityResponse): Promise<void> => {
+export const updateUserCity = async (city: CityResult): Promise<void> => {
   const { user } = await getUser();
   await prisma.user.update({
     where: { id: user.id },
@@ -36,4 +36,18 @@ export const updateUserCity = async (city: CityResponse): Promise<void> => {
       cityCountry: city.country
     }
   });
+  revalidatePath('/app', 'layout');
+};
+
+export const updateThermalSensitivity = async (
+  sensitivity: ThermalSensitivity
+): Promise<void> => {
+  const { user } = await getUser();
+  const valid: ThermalSensitivity =
+    sensitivity === 'cold' || sensitivity === 'warm' ? sensitivity : 'normal';
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { thermalSensitivity: valid }
+  });
+  revalidatePath('/app', 'layout');
 };

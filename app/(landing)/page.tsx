@@ -1,14 +1,16 @@
 import {
-  DevicePhoneMobileIcon,
-  MoonIcon,
-  PaperAirplaneIcon,
-  RocketLaunchIcon,
-  ShoppingBagIcon
-} from '@heroicons/react/24/outline';
+  Briefcase,
+  Moon,
+  Plane,
+  Rocket,
+  Smartphone
+} from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import packagejson from '@/package.json';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export const dynamic = 'force-static';
 
@@ -17,32 +19,31 @@ const features = [
     name: '¡Desde donde quieras!',
     description:
       'Te fuiste de vacaciones y queres registrar tus prendas? No hay problema, podes cambiar la ciudad en la que estas y seguir registrando con la temperatura de donde estes!.',
-    icon: PaperAirplaneIcon
+    icon: Plane
   },
   {
     name: '¿Salis por todo el día?',
     description:
       'Si vas a salir por unas cuantas horas, podes marcar el rango horario y recibir la recomendación tomando en cuenta los minimos y maximos de tu salida.',
-    icon: MoonIcon
+    icon: Moon
   },
   {
     name: '¿Te vas de viaje?',
-    comingSoon: true,
     description:
       'Si vas a viajar a otra ciudad, podes pronosticar el clima de los proximos días y ver que te conviene llevar. Así te evitas sorpresas al llegar a tu destino.',
-    icon: ShoppingBagIcon
+    icon: Briefcase
   },
   {
     name: '¡Llevala a donde quieras!',
     description:
       'Instalando la aplicación para móviles, cargá tus prendas desde donde estes y recibí recomendaciones en base a la temperatura actual desde donde sea que estés.',
-    icon: DevicePhoneMobileIcon
+    icon: Smartphone
   }
 ];
 
 export default function LandingPage(): JSX.Element {
   return (
-    <div className="bg-white">
+    <div className="bg-white text-gray-900">
       <header className="absolute inset-x-0 top-0 z-50">
         <nav
           className="flex items-center justify-between p-6 lg:px-8"
@@ -60,16 +61,16 @@ export default function LandingPage(): JSX.Element {
               />
             </Link>
           </div>
-          <div className="lg:flex lg:flex-1 lg:justify-end space-x-4">
+          <div className="flex items-center gap-4 lg:flex-1 lg:justify-end">
             <Link
               href="/legales/privacidad"
-              className="text-sm font-semibold leading-6 text-gray-500"
+              className="text-sm font-semibold leading-6 text-gray-500 hover:text-gray-900"
             >
-              Politica de privacidad
+              Política de privacidad
             </Link>
             <Link
               href="/auth/login"
-              className="text-sm font-semibold leading-6 text-gray-900"
+              className="text-sm font-semibold leading-6 text-gray-900 hover:text-indigo-600"
             >
               Iniciar sesión <span aria-hidden="true">&rarr;</span>
             </Link>
@@ -92,10 +93,13 @@ export default function LandingPage(): JSX.Element {
         </div>
         <div className="mx-auto max-w-2xl py-32 sm:py-48 lg:py-56">
           <div className="hidden sm:mb-8 sm:flex sm:justify-center">
-            <div className="relative flex rounded-full px-3 py-1 text-sm leading-6 text-gray-600 ring-1 ring-gray-900/10 hover:ring-gray-900/20">
-              Versión {packagejson.version}{' '}
-              <RocketLaunchIcon className="h-4 w-4 ml-2 mt-0.5" />
-            </div>
+            <Badge
+              variant="outline"
+              className="border-gray-900/10 bg-white/60 px-3 py-1 text-sm font-normal text-gray-600"
+            >
+              Versión {packagejson.version}
+              <Rocket className="ml-1.5 h-3.5 w-3.5" />
+            </Badge>
           </div>
           <div className="text-center">
             <h1 className="text-4xl font-bold tracking-tight text-gray-900 sm:text-6xl">
@@ -106,12 +110,9 @@ export default function LandingPage(): JSX.Element {
               actual y a tus preferencias pasadas. ¡No más perder tiempo!
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
-              <Link
-                href="/app"
-                className="rounded-lg bg-indigo-600 px-4 py-3 text-lg font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Entrar a la app
-              </Link>
+              <Button asChild size="lg" className="px-6 py-6 text-base font-semibold">
+                <Link href="/app">Entrar a la app</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -142,7 +143,7 @@ export default function LandingPage(): JSX.Element {
               ¿Cansado de no saber si hace o mucho calor o mucho frío?
             </p>
             <div className="text-lg leading-8 text-gray-600">
-              <p className="mt-6 ">
+              <p className="mt-6">
                 Esta aplicación te permite registrar que prendas te pones dada
                 la temperatura que hace actualmente, para que la proxima vez que
                 haga una temperatura similar, puedas ver que te pusiste las
@@ -161,16 +162,11 @@ export default function LandingPage(): JSX.Element {
                   <dt className="text-base font-semibold leading-7 text-gray-900">
                     <div className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600">
                       <feature.icon
-                        className="h-6 w-6 text-white"
+                        className="h-5 w-5 text-white"
                         aria-hidden="true"
                       />
                     </div>
                     {feature.name}
-                    {feature?.comingSoon && (
-                      <span className="ml-2 inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-                        ¡Pronto!
-                      </span>
-                    )}
                   </dt>
                   <dd className="mt-2 text-base leading-7 text-gray-600">
                     {feature.description}

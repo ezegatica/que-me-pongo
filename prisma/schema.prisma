@@ -12,49 +12,96 @@ datasource db {
 }
 
 model User {
-  id          String   @id
-  email       String?  @unique
-  cityLat     Float    @default(-34.6075682)
-  cityLon     Float    @default(-58.4370894)
-  cityName    String   @default("Buenos Aires")
-  cityCountry String   @default("AR")
-  onboarded   Boolean  @default(false)
+  id                 String    @id
+  email              String?   @unique
+  cityLat            Float     @default(-34.6075682)
+  cityLon            Float     @default(-58.4370894)
+  cityName           String    @default("Buenos Aires")
+  cityCountry        String    @default("AR")
+  onboarded          Boolean   @default(false)
+  thermalSensitivity String    @default("normal") @db.VarChar(16)
+  activeProfileId    Int?
 
-  Reports Report[]
+  Reports  Report[]
+  profiles Profile[]
+  trips    Trip[]
+}
+
+model Profile {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  name      String   @db.VarChar(60)
+  icon      String   @default("shirt") @db.VarChar(32)
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports Report[]
+  trips   Trip[]
+
+  @@index([userId])
 }
 
 model Report {
-  id     Int      @id @default(autoincrement())
-  day    Int
-  upper  String   @db.VarChar(255)
-  lower  String   @db.VarChar(255)
-  temp   Float
-  userId String
-  date   DateTime @default(now())
-  dateTz Int      @default(-10800) // Timezone shift from UTC expressed in seconds. Default is Buenos Aires (GMT-3) 3 * 60 * 60 -> 3 hours in seconds
+  id              Int      @id @default(autoincrement())
+  day             Int
+  upper           String   @db.VarChar(255)
+  lower           String   @db.VarChar(255)
+  temp            Float
+  apparentTemp    Float?
+  userId          String
+  profileId       Int?
+  comfortFeedback String?  @db.VarChar(16)
+  date            DateTime @default(now())
+  dateTz          Int      @default(-10800) // Timezone shift from UTC expressed in seconds. Default is Buenos Aires (GMT-3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
 
   rawReportId Int       @unique
   rawReport   RawReport @relation(fields: [rawReportId], references: [id], onDelete: Cascade)
+
+  @@index([userId, profileId])
+  @@index([userId, date])
 }
 
 model RawReport {
-  id           Int    @id @default(autoincrement())
-  temp         Float
-  temp_min     Float
-  temp_max     Float
-  pressure     Int
-  humidity     Int
-  wind_speed   Int
-  wind_deg     Int
-  city_id      Int
-  city         String
-  country      String
-  lon          Float
-  lat          Float
-  weather_code Int
-  weather_icon String
+  id                 Int    @id @default(autoincrement())
+  temp               Float
+  temp_min           Float
+  temp_max           Float
+  apparent_temp      Float?
+  pressure           Int
+  humidity           Int
+  precipitation_prob Int?
+  wind_speed         Int
+  wind_deg           Int
+  city_id            Int
+  city               String
+  country            String
+  lon                Float
+  lat                Float
+  weather_code       Int
+  weather_icon       String
 
   Report Report?
+}
+
+model Trip {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  profileId   Int?
+  name        String   @db.VarChar(100)
+  cityName    String
+  cityCountry String
+  cityLat     Float
+  cityLon     Float
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startDate])
 }

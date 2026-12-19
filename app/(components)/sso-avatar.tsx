@@ -1,8 +1,9 @@
 import type { AvatarType } from '@gati/auth';
-import { UserCircleIcon } from '@heroicons/react/24/outline';
+import { UserCircle2 } from 'lucide-react';
 import Image from 'next/image';
 import React, { type JSX } from 'react';
-import { classNames, proxy } from '../utils';
+import { proxy } from '../utils';
+import { cn } from '@/lib/utils';
 
 interface SsoAvatarProps {
   avatarType?: AvatarType | null;
@@ -23,17 +24,17 @@ export default function SsoAvatar({
 }: SsoAvatarProps): JSX.Element {
   const sizeClasses =
     size === 'lg'
-      ? 'h-24 w-24 rounded-lg text-5xl'
-      : 'h-8 w-8 rounded-full text-lg';
+      ? 'h-20 w-20 rounded-xl text-4xl'
+      : 'h-8 w-8 rounded-full text-base';
 
   if (avatarType === 'emoji' && avatarValue) {
     return (
       <span
         aria-hidden="true"
-        className={classNames(
-          'flex flex-none select-none items-center justify-center bg-gray-800',
+        className={cn(
+          'flex flex-none select-none items-center justify-center bg-secondary',
           sizeClasses,
-          className || ''
+          className
         )}
       >
         {avatarValue}
@@ -50,21 +51,21 @@ export default function SsoAvatar({
         quality={75}
         src={proxy(avatarUrl)}
         alt={alt}
-        className={classNames(
-          'flex-none bg-gray-800 object-cover',
+        className={cn(
+          'flex-none bg-secondary object-cover',
           sizeClasses,
-          className || ''
+          className
         )}
       />
     );
   }
 
   return (
-    <UserCircleIcon
-      className={classNames(
-        'flex-none bg-gray-800 text-gray-400',
+    <UserCircle2
+      className={cn(
+        'flex-none bg-secondary p-1 text-muted-foreground',
         sizeClasses,
-        className || ''
+        className
       )}
     />
   );

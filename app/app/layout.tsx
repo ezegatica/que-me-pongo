@@ -1,25 +1,41 @@
-import React, { type JSX } from 'react';
+import React, { type JSX, Suspense } from 'react';
 import { Providers } from '../(components)/provider';
+import { getUser } from '../utils';
 import Banners from './banners';
-import Infobar from './infobar';
+import Infobar, { InfobarSkeleton } from './infobar';
 import Sidebar from './sidebar';
 import { getSsoProfile } from '@/lib/auth';
 
-// export const revalidate = 3600 * (1 / 2); // 30 minutos
-
-export default async function RootLayout({
+export default async function AppLayout({
   children
 }: {
   children: React.ReactNode;
 }): Promise<JSX.Element> {
-  const ssoUser = await getSsoProfile();
+  const [{ profiles, activeProfile }, ssoUser] = await Promise.all([
+    getUser(),
+    getSsoProfile()
+  ]);
 
   return (
     <Providers>
-      <Banners />
-      <Sidebar user={ssoUser} />
-      <main className="xl:pl-72 lg:pr-96 text-white">{children}</main>
-      <Infobar />
+      <div className="min-h-full bg-background text-foreground">
+        <Sidebar
+          user={ssoUser}
+          profiles={profiles}
+          activeProfile={activeProfile}
+        />
+        <div className="xl:pl-72">
+          <Suspense fallback={null}>
+            <Banners />
+          </Suspense>
+          <main className="min-h-[calc(100vh-4rem)] lg:pr-80 xl:pr-96">
+            {children}
+          </main>
+        </div>
+        <Suspense fallback={<InfobarSkeleton />}>
+          <Infobar />
+        </Suspense>
+      </div>
     </Providers>
   );
 }
