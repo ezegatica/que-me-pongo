@@ -61,9 +61,6 @@ export default function ActionButtons({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Editar respuesta</DialogTitle>
-            <DialogDescription>
-              Corregí las prendas que registraste para este momento.
-            </DialogDescription>
           </DialogHeader>
           <WeatherForm report={report} onSubmit={() => setEditOpen(false)} />
         </DialogContent>

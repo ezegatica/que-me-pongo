@@ -170,9 +170,7 @@ async function HomeDashboard({
         <CardHeader>
           <CardTitle className="text-base">¿Qué llevás puesto ahora?</CardTitle>
           <CardDescription>
-            Se guarda en tu perfil{' '}
-            <strong className="text-foreground">{activeProfile.name}</strong>{' '}
-            con el clima actual de {user.cityName}.
+            {activeProfile.name} · {user.cityName}
           </CardDescription>
         </CardHeader>
         <CardContent>

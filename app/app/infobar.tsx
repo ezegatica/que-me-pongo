@@ -113,7 +113,7 @@ export default function Infobar(): JSX.Element {
           </div>
 
           <div className="border-t border-border px-4 py-4">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="mb-3 text-sm font-medium text-foreground">
               Próximas 9 horas
             </h3>
             <div className="grid grid-cols-3 gap-2">

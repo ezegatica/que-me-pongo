@@ -763,11 +763,7 @@ export function TripsClient({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Guardá tus próximos viajes para ver el pronóstico y la valija
-          sugerida según tus preferencias.
-        </p>
+      <div className="flex justify-end">
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" />
           Nuevo viaje

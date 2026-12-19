@@ -88,6 +88,7 @@ export function ProfileSwitcher({
           <button
             type="button"
             disabled={isPending}
+            aria-label="Cambiar perfil activo"
             className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-secondary/60 px-3 py-2 text-left text-sm transition hover:bg-secondary disabled:opacity-60"
           >
             <div className="flex min-w-0 items-center gap-2.5">
@@ -101,14 +102,9 @@ export function ProfileSwitcher({
                   />
                 )}
               </span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Perfil
-                </p>
-                <p className="truncate font-medium leading-tight text-foreground">
-                  {activeProfile.name}
-                </p>
-              </div>
+              <p className="truncate font-medium leading-tight text-foreground">
+                {activeProfile.name}
+              </p>
             </div>
             <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>

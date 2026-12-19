@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, Shirt, Sparkles } from 'lucide-react';
+import { CalendarClock, Shirt } from 'lucide-react';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import { getLower, getUpper, round } from '../../utils';
@@ -77,7 +77,6 @@ export function RecommendationCard({
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
             <CardTitle className="text-base">
               Qué ponerte ahora · {profileName}
             </CardTitle>
@@ -113,7 +112,7 @@ export function RecommendationCard({
               <Shirt className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Arriba
               </p>
               <p className="text-base font-semibold text-foreground">
@@ -126,7 +125,7 @@ export function RecommendationCard({
               <span className="text-sm font-bold">↓</span>
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Abajo
               </p>
               <p className="text-base font-semibold text-foreground">

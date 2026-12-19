@@ -315,7 +315,7 @@ export function SettingsIntegrations({
           {newApiKey && (
             <div className="space-y-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3">
               <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
-                Guardá esta clave ahora — no se volverá a mostrar:
+                Guardá esta clave ahora, no se vuelve a mostrar:
               </p>
               <div className="flex gap-2">
                 <Input

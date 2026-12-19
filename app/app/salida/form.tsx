@@ -44,10 +44,6 @@ export default function SalidaForm({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Duración de tu salida</CardTitle>
-          <CardDescription>
-            Deslizá para ver al instante qué te conviene llevar según el
-            pronóstico horario real.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -114,7 +110,7 @@ export default function SalidaForm({
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-border bg-secondary/40 p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Para salir ahora ({round(result.startApparentTemp)}°C ST)
                   </p>
                   <p className="mt-1 font-semibold text-foreground">
@@ -126,7 +122,7 @@ export default function SalidaForm({
                 </div>
 
                 <div className="rounded-lg border border-border bg-secondary/40 p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     En el momento más fresco (
                     {round(result.minSegment.apparentTemp)}°C ST ·{' '}
                     {result.minSegment.hourLabel})

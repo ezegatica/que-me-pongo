@@ -6,7 +6,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -67,15 +66,33 @@ export function ThermalProfileChart({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            Vos vs. Promedio de usuarios · {profileName}
-          </CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">
+              Vos vs. Promedio de usuarios · {profileName}
+            </CardTitle>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ backgroundColor: isLight ? '#4f46e5' : '#6366f1' }}
+                />
+                Vos
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ backgroundColor: isLight ? '#64748b' : '#eee7d8' }}
+                />
+                Promedio global
+              </span>
+            </div>
+          </div>
           <CardDescription>
-            Temperatura promedio (°C) en la que usás cada prenda (
+            Temperatura promedio (°C) por prenda (
             <span className="tabular-nums">{stats.totalUserReports}</span>{' '}
-            registros tuyos ·{' '}
+            tuyos ·{' '}
             <span className="tabular-nums">{stats.totalGlobalReports}</span>{' '}
-            registros globales anónimos).
+            globales anónimos).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -91,35 +108,30 @@ export function ThermalProfileChart({
                   margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
                 >
                   <CartesianGrid
+                    vertical={false}
                     strokeDasharray="3 3"
                     stroke={
                       isLight
-                        ? 'rgba(15,23,42,0.1)'
-                        : 'rgba(148,163,184,0.15)'
+                        ? 'rgba(15,23,42,0.08)'
+                        : 'rgba(148,163,184,0.12)'
                     }
                   />
                   <XAxis
                     dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
                     tick={{
                       fill: isLight ? '#475569' : '#9ca3af',
                       fontSize: 12
-                    }}
-                    axisLine={{
-                      stroke: isLight
-                        ? 'rgba(15,23,42,0.15)'
-                        : 'rgba(148,163,184,0.2)'
                     }}
                   />
                   <YAxis
                     unit="°"
+                    tickLine={false}
+                    axisLine={false}
                     tick={{
                       fill: isLight ? '#475569' : '#9ca3af',
                       fontSize: 12
-                    }}
-                    axisLine={{
-                      stroke: isLight
-                        ? 'rgba(15,23,42,0.15)'
-                        : 'rgba(148,163,184,0.2)'
                     }}
                   />
                   <Tooltip
@@ -138,12 +150,6 @@ export function ThermalProfileChart({
                         : 'Sin datos',
                       name === 'vos' ? 'Vos' : 'Promedio global'
                     ]}
-                  />
-                  <Legend
-                    formatter={value =>
-                      value === 'vos' ? 'Vos' : 'Promedio global'
-                    }
-                    wrapperStyle={{ fontSize: '12px' }}
                   />
                   <Bar
                     dataKey="vos"

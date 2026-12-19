@@ -17,35 +17,15 @@ import { useWeather } from '@/components/weather-provider';
 import { cn } from '@/lib/utils';
 import { buildWeatherSnapshot } from '@/lib/weather-types';
 
-const UPPER_OPTIONS: Array<{ value: UpperType; label: string; hint: string }> = [
-  {
-    value: 'shirt',
-    label: Clothes.Upper.shirt.displayName,
-    hint: 'Liviano'
-  },
-  {
-    value: 'hoodie',
-    label: Clothes.Upper.hoodie.displayName,
-    hint: 'Intermedio'
-  },
-  {
-    value: 'jacket',
-    label: Clothes.Upper.jacket.displayName,
-    hint: 'Abrigo completo'
-  }
+const UPPER_OPTIONS: Array<{ value: UpperType; label: string }> = [
+  { value: 'shirt', label: Clothes.Upper.shirt.displayName },
+  { value: 'hoodie', label: Clothes.Upper.hoodie.displayName },
+  { value: 'jacket', label: Clothes.Upper.jacket.displayName }
 ];
 
-const LOWER_OPTIONS: Array<{ value: LowerType; label: string; hint: string }> = [
-  {
-    value: 'shorts',
-    label: Clothes.Lower.shorts.displayName,
-    hint: 'Fresco'
-  },
-  {
-    value: 'pants',
-    label: Clothes.Lower.pants.displayName,
-    hint: 'Cobertura total'
-  }
+const LOWER_OPTIONS: Array<{ value: LowerType; label: string }> = [
+  { value: 'shorts', label: Clothes.Lower.shorts.displayName },
+  { value: 'pants', label: Clothes.Lower.pants.displayName }
 ];
 
 export default function WeatherForm({
@@ -154,9 +134,6 @@ export default function WeatherForm({
                   <p className="text-sm font-medium leading-tight text-foreground">
                     {opt.label}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {opt.hint}
-                  </p>
                 </div>
                 {selected && (
                   <Check className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
@@ -200,9 +177,6 @@ export default function WeatherForm({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium leading-tight text-foreground">
                     {opt.label}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {opt.hint}
                   </p>
                 </div>
                 {selected && (
