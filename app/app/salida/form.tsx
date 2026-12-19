@@ -1,6 +1,6 @@
 'use client';
 
-import { CloudRain, Thermometer } from 'lucide-react';
+import { AlertTriangle, CloudRain, Thermometer } from 'lucide-react';
 import React, { type JSX, useMemo, useState } from 'react';
 import { config, getLower, getUpper, round } from '../../utils';
 import { useWeather } from '@/components/weather-provider';
@@ -142,16 +142,19 @@ export default function SalidaForm({
                   necesitás llevar abrigo extra.
                 </p>
               ) : (
-                <p className="text-sm text-indigo-700 dark:text-indigo-200">
-                  Más tarde refresca: considerá sumar{' '}
-                  <strong>
-                    {getUpper(result.outfitLowest.upper).displayName}
-                  </strong>
-                  {needsExtraLower
-                    ? ` y ${getLower(result.outfitLowest.lower).displayName}`
-                    : ''}
-                  .
-                </p>
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/45 bg-amber-500/15 px-3.5 py-2.5 text-sm font-medium text-amber-950 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-100">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <p>
+                    Más tarde refresca: considerá sumar{' '}
+                    <strong className="font-semibold underline decoration-amber-500/60 underline-offset-2">
+                      {getUpper(result.outfitLowest.upper).displayName}
+                    </strong>
+                    {needsExtraLower
+                      ? ` y ${getLower(result.outfitLowest.lower).displayName}`
+                      : ''}
+                    .
+                  </p>
+                </div>
               )}
             </CardContent>
           </Card>

@@ -1,9 +1,3 @@
 {
-  "regions": ["iad1"],
-  "crons": [
-    {
-      "path": "/api/cron/morning-push",
-      "schedule": "0 11 * * *"
-    }
-  ]
+  "regions": ["iad1"]
 }
