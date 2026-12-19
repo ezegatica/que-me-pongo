@@ -1,6 +1,14 @@
 'use client';
 
-import { Bell, Copy, KeyRound, Loader2, Send, Trash2 } from 'lucide-react';
+import {
+  Bell,
+  Copy,
+  Download,
+  KeyRound,
+  Loader2,
+  Send,
+  Trash2
+} from 'lucide-react';
 import React, { type JSX, useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
@@ -34,10 +42,14 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export function SettingsIntegrations({
   initialApiKeyPrefix,
-  initialPushHour
+  initialPushHour,
+  pushEnabled = true,
+  publicApiEnabled = true
 }: {
   initialApiKeyPrefix: string | null;
   initialPushHour: number | null;
+  pushEnabled?: boolean;
+  publicApiEnabled?: boolean;
 }): JSX.Element {
   const [apiKeyPrefix, setApiKeyPrefix] = useState(initialApiKeyPrefix);
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
@@ -188,7 +200,11 @@ export function SettingsIntegrations({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {!pushSupported ? (
+          {!pushEnabled ? (
+            <p className="text-sm text-muted-foreground">
+              Las notificaciones push están temporalmente deshabilitadas.
+            </p>
+          ) : !pushSupported ? (
             <p className="text-sm text-muted-foreground">
               Este navegador no soporta notificaciones Web Push (en iPhone hay
               que instalarla como PWA primero).
@@ -274,6 +290,11 @@ export function SettingsIntegrations({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {!publicApiEnabled && (
+            <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+              La API personal está temporalmente deshabilitada.
+            </p>
+          )}
           <div className="flex gap-2">
             <Input
               readOnly
@@ -350,6 +371,33 @@ export function SettingsIntegrations({
             </code>{' '}
             o como <code className="rounded bg-secondary px-1 py-0.5">?key=</code>.
           </p>
+        </CardContent>
+      </Card>
+
+      {/* Exportar mis datos */}
+      <Card id="exportar">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Download className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+            Exportar mis datos
+          </CardTitle>
+          <CardDescription>
+            Descargá tus respuestas, perfiles y viajes en formato JSON o CSV.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href="/api/export?format=json" download>
+              <Download className="h-4 w-4" />
+              Descargar JSON
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href="/api/export?format=csv" download>
+              <Download className="h-4 w-4" />
+              Descargar CSV
+            </a>
+          </Button>
         </CardContent>
       </Card>
     </>

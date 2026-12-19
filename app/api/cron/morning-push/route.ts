@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as webpush from 'web-push';
 import { prisma } from '@/app/db';
 import { getLower, getUpper } from '@/app/utils';
+import { getQmpEdgeConfig } from '@/lib/edge-config';
 import { buildThermalLookupTable } from '@/lib/recommendation';
 import { lookupOutfit } from '@/lib/recommendation-client';
 
@@ -12,6 +13,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const auth = req.headers.get('authorization');
   if (!cronSecret || auth !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const cfg = await getQmpEdgeConfig();
+  if (!cfg.pushEnabled) {
+    return NextResponse.json({
+      skipped: true,
+      reason: 'push_enabled is false in Edge Config'
+    });
   }
 
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

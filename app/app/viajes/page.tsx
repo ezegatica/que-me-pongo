@@ -4,28 +4,37 @@ import { getUser } from '@/app/utils';
 import { Content, Header, Title } from '@components/headers';
 import { Skeleton } from '@/components/ui/skeleton';
 import { buildThermalTablesForProfiles } from '@/lib/recommendation';
+import { getQmpEdgeConfig } from '@/lib/edge-config';
 import type { TripWeatherResult } from '@/lib/weather-types';
 import { type SerializedTrip, TripsClient } from './trips-client';
 
 export const dynamic = 'force-dynamic';
 
-export default function ViajesPage(): JSX.Element {
+export default async function ViajesPage(): Promise<JSX.Element> {
+  const { tripsEnabled } = await getQmpEdgeConfig();
   return (
     <div>
       <Header>
         <Title>Mis viajes</Title>
       </Header>
       <Content>
-        <Suspense
-          fallback={
-            <div className="space-y-4">
-              <Skeleton className="h-12 w-full rounded-xl" />
-              <Skeleton className="h-48 w-full rounded-xl" />
-            </div>
-          }
-        >
-          <TripsLoader />
-        </Suspense>
+        {!tripsEnabled ? (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-6 text-sm text-amber-900 dark:text-amber-200">
+            La función de <strong>Viajes</strong> está temporalmente
+            deshabilitada. Volvé a intentar más tarde.
+          </div>
+        ) : (
+          <Suspense
+            fallback={
+              <div className="space-y-4">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-48 w-full rounded-xl" />
+              </div>
+            }
+          >
+            <TripsLoader />
+          </Suspense>
+        )}
       </Content>
     </div>
   );

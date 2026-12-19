@@ -2,12 +2,20 @@ import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/app/db';
 import { getLower, getUpper } from '@/app/utils';
+import { getQmpEdgeConfig } from '@/lib/edge-config';
 import { buildThermalLookupTable } from '@/lib/recommendation';
 import { lookupOutfit } from '@/lib/recommendation-client';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  const cfg = await getQmpEdgeConfig();
+  if (!cfg.publicApiEnabled) {
+    return NextResponse.json(
+      { error: 'API personal temporalmente deshabilitada' },
+      { status: 503 }
+    );
+  }
   const authHeader = req.headers.get('authorization');
   const bearer = authHeader?.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()

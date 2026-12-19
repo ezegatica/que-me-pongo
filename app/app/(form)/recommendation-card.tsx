@@ -4,6 +4,7 @@ import { CalendarClock, Shirt, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import React, { type JSX } from 'react';
 import { getLower, getUpper, round } from '../../utils';
+import { TempShiftAlert } from '@/components/temp-shift-alert';
 import { useWeather } from '@/components/weather-provider';
 import { WeatherIcon } from '@/components/weather-icon';
 import { Badge } from '@/components/ui/badge';
@@ -70,7 +71,9 @@ export function RecommendationCard({
   const confMeta = CONFIDENCE_META[recommendation.confidence];
 
   return (
-    <Card>
+    <div className="space-y-3">
+      <TempShiftAlert weather={weather} />
+      <Card>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -156,5 +159,6 @@ export function RecommendationCard({
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

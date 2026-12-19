@@ -5,8 +5,27 @@ import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
-import { assertWritable } from '@/lib/edge-config';
+import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
 import type { TripWeatherResult } from '@/lib/weather-types';
+
+async function assertTripsWritable(): Promise<ActionResult> {
+  const cfg = await getQmpEdgeConfig();
+  if (cfg.readOnlyMode) {
+    return {
+      ok: false,
+      error:
+        cfg.maintenanceMessage.trim() ||
+        'La app está temporalmente en modo solo lectura.'
+    };
+  }
+  if (!cfg.tripsEnabled) {
+    return {
+      ok: false,
+      error: 'La función de Viajes está temporalmente deshabilitada.'
+    };
+  }
+  return { ok: true };
+}
 
 export type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
@@ -55,7 +74,7 @@ export interface TripInput {
 
 export async function createTrip(input: TripInput): Promise<ActionResult> {
   try {
-    const writable = await assertWritable();
+    const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
 
     const { user, activeProfile } = await getUser();
@@ -106,7 +125,7 @@ export async function updateTrip(
   input: TripInput
 ): Promise<ActionResult> {
   try {
-    const writable = await assertWritable();
+    const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
 
     const { user, activeProfile } = await getUser();
@@ -205,7 +224,7 @@ export async function toggleTripShare(
   revoke = false
 ): Promise<ActionResult<{ shareToken: string | null }>> {
   try {
-    const writable = await assertWritable();
+    const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
 
     const { user } = await getUser();
@@ -243,7 +262,7 @@ export async function toggleTripShare(
 
 export async function deleteTrip(tripId: number): Promise<ActionResult> {
   try {
-    const writable = await assertWritable();
+    const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
 
     const { user } = await getUser();

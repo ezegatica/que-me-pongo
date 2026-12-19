@@ -51,7 +51,9 @@ export default function SettingsForm({
   ssoProfile,
   ssoUrl,
   accountCenterUrl,
-  initialPushHour
+  initialPushHour,
+  pushEnabled,
+  publicApiEnabled
 }: {
   user: User;
   profiles: Profile[];
@@ -60,6 +62,8 @@ export default function SettingsForm({
   ssoUrl: string;
   accountCenterUrl: string;
   initialPushHour: number | null;
+  pushEnabled: boolean;
+  publicApiEnabled: boolean;
 }): JSX.Element {
   const router = useRouter();
   const [city, setCity] = useState<CityResult>({
@@ -373,6 +377,8 @@ export default function SettingsForm({
       <SettingsIntegrations
         initialApiKeyPrefix={user.apiKeyPrefix}
         initialPushHour={initialPushHour}
+        pushEnabled={pushEnabled}
+        publicApiEnabled={publicApiEnabled}
       />
 
       {/* Cerrar sesión */}

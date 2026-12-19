@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import * as webpush from 'web-push';
 import { prisma } from '../../db';
 import { getUser } from '../../utils';
-import { assertWritable } from '@/lib/edge-config';
+import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
 import type { ThermalSensitivity } from '@/lib/recommendation-client';
 import type { CityResult } from '@/lib/weather-types';
 
@@ -64,8 +64,21 @@ export async function generatePersonalApiKey(): Promise<
   ActionResult<{ apiKey: string; prefix: string }>
 > {
   try {
-    const writable = await assertWritable();
-    if (!writable.ok) return writable;
+    const cfg = await getQmpEdgeConfig();
+    if (cfg.readOnlyMode) {
+      return {
+        ok: false,
+        error:
+          cfg.maintenanceMessage.trim() ||
+          'La app está temporalmente en modo solo lectura.'
+      };
+    }
+    if (!cfg.publicApiEnabled) {
+      return {
+        ok: false,
+        error: 'La API personal está temporalmente deshabilitada.'
+      };
+    }
 
     const { user } = await getUser();
     const apiKey = `qmp_${randomBytes(24).toString('hex')}`;
@@ -111,8 +124,21 @@ export async function savePushSubscription(input: {
   tzOffset: number;
 }): Promise<ActionResult> {
   try {
-    const writable = await assertWritable();
-    if (!writable.ok) return writable;
+    const cfg = await getQmpEdgeConfig();
+    if (cfg.readOnlyMode) {
+      return {
+        ok: false,
+        error:
+          cfg.maintenanceMessage.trim() ||
+          'La app está temporalmente en modo solo lectura.'
+      };
+    }
+    if (!cfg.pushEnabled) {
+      return {
+        ok: false,
+        error: 'Las notificaciones push están temporalmente deshabilitadas.'
+      };
+    }
 
     const { user } = await getUser();
     const hour = Math.max(0, Math.min(23, Math.round(input.hour)));
@@ -168,6 +194,13 @@ export async function deletePushSubscription(
 
 export async function sendTestPush(endpoint: string): Promise<ActionResult> {
   try {
+    const cfg = await getQmpEdgeConfig();
+    if (!cfg.pushEnabled) {
+      return {
+        ok: false,
+        error: 'Las notificaciones push están temporalmente deshabilitadas.'
+      };
+    }
     const { user } = await getUser();
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     const privateKey = process.env.VAPID_PRIVATE_KEY;

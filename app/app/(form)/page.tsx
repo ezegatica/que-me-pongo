@@ -38,7 +38,7 @@ function formatRelativeWhen(date: Date): string {
 }
 
 export default async function HomePage(): Promise<JSX.Element> {
-  const { rateLimitMinutes } = await getQmpEdgeConfig();
+  const { rateLimitMinutes, tripsEnabled } = await getQmpEdgeConfig();
   return (
     <div>
       <Header>
@@ -50,7 +50,10 @@ export default async function HomePage(): Promise<JSX.Element> {
       </Header>
       <Content>
         <Suspense fallback={<WeatherFormLoading />}>
-          <HomeDashboard rateLimitMinutes={rateLimitMinutes} />
+          <HomeDashboard
+            rateLimitMinutes={rateLimitMinutes}
+            tripsEnabled={tripsEnabled}
+          />
         </Suspense>
       </Content>
     </div>
@@ -58,9 +61,11 @@ export default async function HomePage(): Promise<JSX.Element> {
 }
 
 async function HomeDashboard({
-  rateLimitMinutes
+  rateLimitMinutes,
+  tripsEnabled
 }: {
   rateLimitMinutes: number;
+  tripsEnabled: boolean;
 }): Promise<JSX.Element> {
   const { user, activeProfile } = await getUser();
   const now = new Date();
@@ -72,10 +77,12 @@ async function HomeDashboard({
     buildThermalLookupTable(user, activeProfile.id),
     userAnswered(user, rateLimitMinutes),
     getPendingComfortFeedback(user.id),
-    prisma.trip.findFirst({
-      where: { userId: user.id, endDate: { gte: todayUtc } },
-      orderBy: { startDate: 'asc' }
-    })
+    tripsEnabled
+      ? prisma.trip.findFirst({
+          where: { userId: user.id, endDate: { gte: todayUtc } },
+          orderBy: { startDate: 'asc' }
+        })
+      : Promise.resolve(null)
   ]);
 
   const minutesLeft = lastReport

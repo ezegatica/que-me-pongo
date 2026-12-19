@@ -1,17 +1,64 @@
 'use client';
 
-import { ArrowDown, ArrowRight, ArrowUp, Droplets, Wind } from 'lucide-react';
-import React, { type JSX } from 'react';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Droplets,
+  Loader2,
+  Wind
+} from 'lucide-react';
+import React, { type JSX, useEffect, useState } from 'react';
 import WeatherAlerts from '../../(components)/weather-alerts';
-import { getDayLong, round } from '../../utils';
+import { getDayLong, getLower, getUpper, round } from '../../utils';
+import { CityPicker } from '@/components/city-picker';
+import { TempShiftAlert } from '@/components/temp-shift-alert';
 import { useWeather } from '@/components/weather-provider';
 import { WeatherIcon } from '@/components/weather-icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  type ThermalLookupTable,
+  lookupOutfit
+} from '@/lib/recommendation-client';
+import { fetchWeatherClient } from '@/lib/weather-client';
+import type { CityResult, WeatherBundle } from '@/lib/weather-types';
 
-export function PronosticoClient(): JSX.Element {
+export function PronosticoClient({
+  table
+}: {
+  table: ThermalLookupTable;
+}): JSX.Element {
   const { city, weather, loading, error, refresh } = useWeather();
+  const [dayA, setDayA] = useState(0);
+  const [dayB, setDayB] = useState(1);
+  const [otherCity, setOtherCity] = useState<CityResult | null>(null);
+  const [otherWeather, setOtherWeather] = useState<WeatherBundle | null>(null);
+  const [loadingOther, setLoadingOther] = useState(false);
+
+  useEffect(() => {
+    if (!otherCity) {
+      setOtherWeather(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingOther(true);
+    fetchWeatherClient(otherCity.lat, otherCity.lon, false)
+      .then(data => {
+        if (!cancelled) setOtherWeather(data);
+      })
+      .catch(() => {
+        if (!cancelled) setOtherWeather(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOther(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [otherCity]);
 
   if (error && !weather) {
     return (
@@ -39,9 +86,14 @@ export function PronosticoClient(): JSX.Element {
 
   if (!weather) return <></>;
   const nextHours = weather.hourly.slice(1, 13);
+  const firstDay = weather.daily[dayA] ?? weather.daily[0];
+  const secondDay = weather.daily[dayB] ?? weather.daily[1] ?? weather.daily[0];
+  const selectCls =
+    'h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      <TempShiftAlert weather={weather} />
       <WeatherAlerts weather={weather} />
 
       <Card>
@@ -158,6 +210,173 @@ export function PronosticoClient(): JSX.Element {
               </span>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      {/* Comparador */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Comparar</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="days">
+            <TabsList>
+              <TabsTrigger value="days">2 días</TabsTrigger>
+              <TabsTrigger value="cities">2 ciudades</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="days" className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {[
+                  { val: dayA, setter: setDayA, day: firstDay, key: 'a' },
+                  { val: dayB, setter: setDayB, day: secondDay, key: 'b' }
+                ].map(slot => {
+                  const rec = lookupOutfit(
+                    table,
+                    (slot.day.apparentMin + slot.day.apparentMax) / 2
+                  );
+                  return (
+                    <div
+                      key={slot.key}
+                      className="space-y-3 rounded-lg border border-border bg-secondary/30 p-4"
+                    >
+                      <select
+                        value={slot.val}
+                        onChange={e => slot.setter(Number(e.target.value))}
+                        className={selectCls}
+                        aria-label={`Elegir día ${slot.key.toUpperCase()}`}
+                      >
+                        {weather.daily.map((d, idx) => (
+                          <option key={d.date} value={idx}>
+                            {getDayLong(d.date)}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <WeatherIcon
+                            name={slot.day.info.icon}
+                            className="h-5 w-5 text-indigo-500 dark:text-indigo-300"
+                          />
+                          <span className="text-xl font-semibold tabular-nums">
+                            {round(slot.day.tempMin)}° /{' '}
+                            {round(slot.day.tempMax)}°
+                          </span>
+                        </div>
+                        {slot.day.precipProbMax >= 20 && (
+                          <span className="text-xs tabular-nums text-sky-600 dark:text-sky-400">
+                            {slot.day.precipProbMax}% lluvia
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {getUpper(rec.upper).displayName} +{' '}
+                        {getLower(rec.lower).displayName}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-xs tabular-nums text-muted-foreground">
+                Diferencia en máxima:{' '}
+                <strong className="text-foreground">
+                  {round(secondDay.tempMax) - round(firstDay.tempMax) > 0
+                    ? '+'
+                    : ''}
+                  {round(secondDay.tempMax) - round(firstDay.tempMax)}°C
+                </strong>
+              </p>
+            </TabsContent>
+
+            <TabsContent value="cities" className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/30 p-4">
+                  <p className="text-sm font-medium text-foreground">
+                    {city.name}, {city.country}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <WeatherIcon
+                      name={weather.current.info.icon}
+                      className="h-5 w-5 text-indigo-500 dark:text-indigo-300"
+                    />
+                    <span className="text-2xl font-semibold tabular-nums">
+                      {round(weather.current.temp)}°
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      ST {round(weather.current.apparentTemp)}°
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {(() => {
+                      const rec = lookupOutfit(
+                        table,
+                        weather.current.apparentTemp
+                      );
+                      return `${getUpper(rec.upper).displayName} + ${
+                        getLower(rec.lower).displayName
+                      }`;
+                    })()}
+                  </p>
+                </div>
+
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/30 p-4">
+                  <CityPicker
+                    value={otherCity}
+                    onSelect={setOtherCity}
+                    placeholder="Elegí otra ciudad..."
+                  />
+                  {loadingOther && (
+                    <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Cargando clima...
+                    </div>
+                  )}
+                  {!loadingOther && otherWeather && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <WeatherIcon
+                          name={otherWeather.current.info.icon}
+                          className="h-5 w-5 text-indigo-500 dark:text-indigo-300"
+                        />
+                        <span className="text-2xl font-semibold tabular-nums">
+                          {round(otherWeather.current.temp)}°
+                        </span>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          ST {round(otherWeather.current.apparentTemp)}°
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {(() => {
+                          const rec = lookupOutfit(
+                            table,
+                            otherWeather.current.apparentTemp
+                          );
+                          return `${getUpper(rec.upper).displayName} + ${
+                            getLower(rec.lower).displayName
+                          }`;
+                        })()}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+              {otherWeather && (
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  Diferencia térmica vs {city.name}:{' '}
+                  <strong className="text-foreground">
+                    {round(otherWeather.current.apparentTemp) -
+                      round(weather.current.apparentTemp) >
+                    0
+                      ? '+'
+                      : ''}
+                    {round(otherWeather.current.apparentTemp) -
+                      round(weather.current.apparentTemp)}
+                    °C
+                  </strong>
+                </p>
+              )}
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
     </div>
