@@ -53,6 +53,12 @@ const faqs = [
       'Desde Configuración → Ubicación podés buscar cualquier ciudad o usar tu ubicación actual.'
   },
   {
+    title: '¿Cómo conecto ¿Qué me pongo? con un asistente IA (MCP)?',
+    href: '/app/settings#api',
+    description:
+      'Generá tu API key en Configuración → Atajos, API personal y MCP y pegá la configuración en Claude, Cursor o Antigravity. Podés consultar qué ponerte, pronóstico, salidas y viajes, y también registrar outfits o responder feedback (con límites anti-duplicado).'
+  },
+  {
     title: '¿Cómo instalo la app en el celular?',
     href: '/instalacion.mp4',
     description:
