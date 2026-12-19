@@ -34,7 +34,7 @@ const GENERAL_WINDOW_MS = 60_000;
 const GENERAL_MAX_REQUESTS = 30;
 const WRITE_WINDOW_MS = 15 * 60_000;
 const WRITE_MAX_REQUESTS = 5;
-const DAILY_LOG_CAP = 6;
+const DAILY_LOG_CAP = 10;
 
 const generalBuckets = new Map<string, number[]>();
 const writeBuckets = new Map<string, number[]>();
@@ -603,7 +603,7 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'qmp_log_outfit',
     description:
-      'Log what the user is wearing right now using live Open-Meteo weather. Enforces read_only_mode, cooldown (rate_limit_minutes), write burst limit (5/15m), and daily cap (6/24h).',
+      'Log what the user is wearing right now using live Open-Meteo weather. Enforces read_only_mode, cooldown (rate_limit_minutes), write burst limit (5/15m), and daily cap (10/24h).',
     inputSchema: {
       type: 'object',
       required: ['upper', 'lower'],
