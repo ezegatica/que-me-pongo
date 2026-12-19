@@ -180,10 +180,28 @@ export function SettingsIntegrations({
     });
   };
 
-  const endpointPreview =
+  const origin =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/api/v1/today`
-      : 'https://qmp.ezegatica.com/api/v1/today';
+      ? window.location.origin
+      : 'https://qmp.ezegatica.com';
+  const endpointPreview = `${origin}/api/v1/today`;
+  const mcpEndpointPreview = `${origin}/api/mcp`;
+  const mcpConfigSnippet = newApiKey
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            'que-me-pongo': {
+              url: mcpEndpointPreview,
+              headers: {
+                Authorization: `Bearer ${newApiKey}`
+              }
+            }
+          }
+        },
+        null,
+        2
+      )
+    : null;
 
   return (
     <>
@@ -277,60 +295,117 @@ export function SettingsIntegrations({
         </CardContent>
       </Card>
 
-      {/* API personal / Shortcuts */}
+      {/* API personal / Shortcuts / MCP */}
       <Card id="api">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <KeyRound className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-            Atajos / API personal
+            Atajos, API personal y MCP
           </CardTitle>
           <CardDescription>
-            Usá este endpoint en iOS Shortcuts, widgets o scripts para consultar
-            tu recomendación de hoy sin abrir la app.
+            Usá tu API key en iOS Shortcuts/widgets o conectala como servidor
+            MCP en Claude, Cursor o Antigravity para consultar y registrar desde
+            el chat.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {!publicApiEnabled && (
             <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-              La API personal está temporalmente deshabilitada.
+              La API personal y el servidor MCP están temporalmente
+              deshabilitados.
             </p>
           )}
-          <div className="flex gap-2">
-            <Input
-              readOnly
-              value={endpointPreview}
-              className="font-mono text-xs"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => void handleCopy(endpointPreview, 'Endpoint')}
-              aria-label="Copiar endpoint"
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {newApiKey && (
-            <div className="space-y-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3">
-              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
-                Guardá esta clave ahora, no se vuelve a mostrar:
-              </p>
+          <div className="space-y-2">
+            <div className="space-y-1">
+              <Label htmlFor="rest-endpoint" className="text-xs text-muted-foreground">
+                REST (Shortcuts)
+              </Label>
               <div className="flex gap-2">
                 <Input
+                  id="rest-endpoint"
                   readOnly
-                  value={newApiKey}
+                  value={endpointPreview}
                   className="font-mono text-xs"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  onClick={() => void handleCopy(newApiKey, 'API key')}
+                  onClick={() => void handleCopy(endpointPreview, 'Endpoint REST')}
+                  aria-label="Copiar endpoint REST"
                 >
                   <Copy className="h-4 w-4" />
                 </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="mcp-endpoint" className="text-xs text-muted-foreground">
+                MCP (Asistentes IA)
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="mcp-endpoint"
+                  readOnly
+                  value={mcpEndpointPreview}
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => void handleCopy(mcpEndpointPreview, 'Endpoint MCP')}
+                  aria-label="Copiar endpoint MCP"
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {newApiKey && mcpConfigSnippet && (
+            <div className="space-y-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3">
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                  Guardá esta clave ahora, no se vuelve a mostrar:
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    readOnly
+                    value={newApiKey}
+                    className="font-mono text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => void handleCopy(newApiKey, 'API key')}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 border-t border-emerald-500/25 pt-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                    Configuración MCP lista para pegar:
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void handleCopy(mcpConfigSnippet, 'Config MCP')
+                    }
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copiar config MCP
+                  </Button>
+                </div>
+                <pre className="overflow-x-auto rounded-md border border-emerald-500/25 bg-background/80 p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
+                  {mcpConfigSnippet}
+                </pre>
               </div>
             </div>
           )}
@@ -365,11 +440,17 @@ export function SettingsIntegrations({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Enviá la clave en el header{' '}
+            REST acepta{' '}
             <code className="rounded bg-secondary px-1 py-0.5">
               Authorization: Bearer qmp_...
             </code>{' '}
-            o como <code className="rounded bg-secondary px-1 py-0.5">?key=</code>.
+            o <code className="rounded bg-secondary px-1 py-0.5">?key=</code>.
+            MCP usa solo{' '}
+            <code className="rounded bg-secondary px-1 py-0.5">
+              Authorization: Bearer qmp_...
+            </code>{' '}
+            (con rate limits y protección anti-duplicados para registros y
+            feedback).
           </p>
         </CardContent>
       </Card>
