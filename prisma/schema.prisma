@@ -88,17 +88,19 @@ model RawReport {
 }
 
 model Trip {
-  id          Int      @id @default(autoincrement())
-  userId      String
-  profileId   Int?
-  name        String   @db.VarChar(100)
-  cityName    String
-  cityCountry String
-  cityLat     Float
-  cityLon     Float
-  startDate   DateTime
-  endDate     DateTime
-  createdAt   DateTime @default(now())
+  id               Int       @id @default(autoincrement())
+  userId           String
+  profileId        Int?
+  name             String    @db.VarChar(100)
+  cityName         String
+  cityCountry      String
+  cityLat          Float
+  cityLon          Float
+  startDate        DateTime
+  endDate          DateTime
+  weatherData      Json?
+  weatherUpdatedAt DateTime?
+  createdAt        DateTime  @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)

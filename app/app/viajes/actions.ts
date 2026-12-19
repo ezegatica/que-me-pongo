@@ -1,8 +1,10 @@
 'use server';
 
+import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
+import type { TripWeatherResult } from '@/lib/weather-types';
 
 export type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
@@ -125,6 +127,12 @@ export async function updateTrip(
       if (owned) profileId = owned.id;
     }
 
+    const locationOrDatesChanged =
+      existing.cityLat !== input.cityLat ||
+      existing.cityLon !== input.cityLon ||
+      existing.startDate.getTime() !== dates.startDate.getTime() ||
+      existing.endDate.getTime() !== dates.endDate.getTime();
+
     await prisma.trip.update({
       where: { id: existing.id },
       data: {
@@ -135,7 +143,10 @@ export async function updateTrip(
         cityLat: input.cityLat,
         cityLon: input.cityLon,
         startDate: dates.startDate,
-        endDate: dates.endDate
+        endDate: dates.endDate,
+        ...(locationOrDatesChanged
+          ? { weatherData: Prisma.DbNull, weatherUpdatedAt: null }
+          : {})
       }
     });
 
@@ -144,6 +155,35 @@ export async function updateTrip(
   } catch (err) {
     console.error('updateTrip error', err);
     return { ok: false, error: 'No se pudo actualizar el viaje' };
+  }
+}
+
+export async function saveTripWeather(
+  tripId: number,
+  weather: TripWeatherResult
+): Promise<ActionResult<{ weatherUpdatedAt: string }>> {
+  try {
+    const { user } = await getUser();
+    const trip = await prisma.trip.findFirst({
+      where: { id: tripId, userId: user.id }
+    });
+    if (!trip) {
+      return { ok: false, error: 'Viaje no encontrado' };
+    }
+
+    const now = new Date();
+    await prisma.trip.update({
+      where: { id: trip.id },
+      data: {
+        weatherData: weather as unknown as Prisma.InputJsonValue,
+        weatherUpdatedAt: now
+      }
+    });
+
+    return { ok: true, data: { weatherUpdatedAt: now.toISOString() } };
+  } catch (err) {
+    console.error('saveTripWeather error', err);
+    return { ok: false, error: 'No se pudo guardar el clima del viaje' };
   }
 }
 

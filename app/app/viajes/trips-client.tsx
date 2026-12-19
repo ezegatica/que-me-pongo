@@ -3,6 +3,7 @@
 import type { Profile } from '@prisma/client';
 import {
   CalendarDays,
+  Clock,
   CloudRain,
   Loader2,
   MapPin,
@@ -11,9 +12,15 @@ import {
   RefreshCw,
   Trash2
 } from 'lucide-react';
-import React, { type JSX, useEffect, useMemo, useState, useTransition } from 'react';
+import React, {
+  type JSX,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition
+} from 'react';
 import { toast } from 'sonner';
-import { createTrip, deleteTrip, updateTrip } from './actions';
+import { createTrip, deleteTrip, saveTripWeather, updateTrip } from './actions';
 import { getDayLong, getLower, getUpper, round } from '@/app/utils';
 import { CityPicker } from '@/components/city-picker';
 import { WeatherIcon } from '@/components/weather-icon';
@@ -55,12 +62,59 @@ export interface SerializedTrip {
   cityLon: number;
   startDateIso: string;
   endDateIso: string;
+  durationDays: number;
   isPast: boolean;
   profileId: number | null;
   profileName: string | null;
+  cachedWeather: TripWeatherResult | null;
+  weatherUpdatedAt: string | null;
 }
 
 const MAX_TRIP_DAYS = 60;
+const STALE_FORECAST_MS = 6 * 60 * 60 * 1000; // 6h
+
+function formatUpdatedAt(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60_000);
+  if (diffMin < 1) return 'hace un momento';
+  if (diffMin < 60) return `hace ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `hace ${diffHours} h`;
+  return d.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function shouldAutoFetchWeather(trip: SerializedTrip): boolean {
+  if (!trip.cachedWeather || !trip.weatherUpdatedAt) return true;
+  if (trip.isPast) return false;
+
+  const now = new Date();
+  const todayUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+  const startUtc = new Date(`${trip.startDateIso}T00:00:00.000Z`);
+  const maxLiveDate = new Date(todayUtc.getTime() + 15 * 86_400_000);
+  const inLiveWindow = startUtc <= maxLiveDate;
+
+  // Pure historical estimate while still >16 days away never changes
+  if (!inLiveWindow && trip.cachedWeather.isHistoricalEstimate) {
+    return false;
+  }
+
+  // If it was historical and now entered the 16-day live forecast window, refresh
+  if (inLiveWindow && trip.cachedWeather.isHistoricalEstimate) {
+    return true;
+  }
+
+  const ageMs = Date.now() - new Date(trip.weatherUpdatedAt).getTime();
+  return ageMs > STALE_FORECAST_MS;
+}
 
 function TripFormDialog({
   open,
@@ -269,11 +323,21 @@ function TripCard({
   table: ThermalLookupTable;
   onEdit: (trip: SerializedTrip) => void;
 }): JSX.Element {
-  const [weather, setWeather] = useState<TripWeatherResult | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [weather, setWeather] = useState<TripWeatherResult | null>(
+    trip.cachedWeather
+  );
+  const [updatedAt, setUpdatedAt] = useState<string | null>(
+    trip.weatherUpdatedAt
+  );
+  const [loading, setLoading] = useState(!trip.cachedWeather);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    setWeather(trip.cachedWeather);
+    setUpdatedAt(trip.weatherUpdatedAt);
+  }, [trip.cachedWeather, trip.weatherUpdatedAt]);
 
   const loadForecast = async (force = false) => {
     setLoading(true);
@@ -287,17 +351,32 @@ function TripCard({
         force
       );
       setWeather(res);
+
+      // Persist in Neon so we don't keep calling Open-Meteo on every visit
+      const saved = await saveTripWeather(trip.id, res);
+      if (saved.ok) {
+        setUpdatedAt(saved.data.weatherUpdatedAt);
+      }
+      if (force) {
+        toast.success('Clima del viaje actualizado');
+      }
     } catch {
       setError('No pudimos obtener el clima de este viaje.');
+      if (force) {
+        toast.error('No pudimos actualizar el clima del viaje');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadForecast(false);
+    if (shouldAutoFetchWeather(trip)) {
+      void loadForecast(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    trip.id,
     trip.cityLat,
     trip.cityLon,
     trip.startDateIso,
@@ -330,6 +409,8 @@ function TripCard({
         { label: 'Pantalones', qty: computed.packing.pants }
       ].filter(i => i.qty > 0)
     : [];
+
+  const updatedLabel = formatUpdatedAt(updatedAt);
 
   return (
     <Card>
@@ -368,7 +449,12 @@ function TripCard({
               </span>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <CalendarDays className="h-3.5 w-3.5" />
-                {getDayLong(trip.startDateIso)} → {getDayLong(trip.endDateIso)}
+                {getDayLong(trip.startDateIso)} → {getDayLong(trip.endDateIso)}{' '}
+                ·{' '}
+                <strong className="font-medium text-foreground">
+                  {trip.durationDays}{' '}
+                  {trip.durationDays === 1 ? 'día' : 'días'}
+                </strong>
               </span>
               {trip.profileName && <span>· Perfil: {trip.profileName}</span>}
             </CardDescription>
@@ -509,17 +595,25 @@ function TripCard({
                           {dr.day.precipProbMax}% lluvia
                         </span>
                       )}
-                      {dr.day.isHistorical && !weather?.isHistoricalEstimate && (
-                        <span
-                          className="rounded bg-amber-500/15 px-1 text-[9px] font-medium text-amber-700 dark:text-amber-300"
-                          title="Estimado con datos del año pasado"
-                        >
-                          Hist.
-                        </span>
-                      )}
+                      {dr.day.isHistorical &&
+                        !weather?.isHistoricalEstimate && (
+                          <span
+                            className="rounded bg-amber-500/15 px-1 text-[9px] font-medium text-amber-700 dark:text-amber-300"
+                            title="Estimado con datos del año pasado"
+                          >
+                            Hist.
+                          </span>
+                        )}
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {updatedLabel && (
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Clock className="h-3 w-3" />
+                <span>Última actualización de clima: {updatedLabel}</span>
               </div>
             )}
           </>

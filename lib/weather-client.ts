@@ -23,7 +23,7 @@ function readCache<T>(key: string, ttlMs: number): T | null {
   }
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(key);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { ts: number; data: T };
     if (now - parsed.ts < ttlMs) {
@@ -41,7 +41,7 @@ function writeCache<T>(key: string, data: T): void {
   memoryCache.set(key, entry);
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(key, JSON.stringify(entry));
+    window.localStorage.setItem(key, JSON.stringify(entry));
   } catch {
     // ignore quota errors
   }
