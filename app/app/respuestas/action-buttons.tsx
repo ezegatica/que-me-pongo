@@ -1,132 +1,94 @@
 'use client';
+
+import type { Report } from '@prisma/client';
+import { Loader2, Pencil, Trash2 } from 'lucide-react';
+import React, { type JSX, useState, useTransition } from 'react';
+import { toast } from 'sonner';
+import WeatherForm from '../(form)/form';
+import { deleteReport } from './actions';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
-  DialogPanel,
-  DialogTitle,
-  Transition,
-  TransitionChild
-} from '@headlessui/react';
-import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Report } from '@prisma/client';
-import { useRouter } from 'next/navigation';
-import React, { type JSX, useState } from 'react';
-import WeatherForm from '../(form)/form';
-import { Popup } from '../../(components)/toast';
-import { deleteReport } from './actions';
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 
 export default function ActionButtons({
   report
 }: {
   report: Report;
 }): JSX.Element {
-  const [showEdit, setShowEdit] = useState(false);
-  const router = useRouter();
-  const onClickDelete = () => {
-    Popup.fire({
-      title: '¿Estas seguro?',
-      icon: 'warning',
-      html: 'Esta acción no se puede revertir.<br/>Si quieres cambiar una respuesta, simplemente editala.',
-      confirmButtonText: 'Eliminar',
-      denyButtonText: 'Editar',
-      cancelButtonText: 'Volver',
-      showDenyButton: true,
-      reverseButtons: true,
-      showCancelButton: true
-    }).then(async result => {
-      if (result.isConfirmed) {
-        try {
-          Popup.fire({
-            title: 'Eliminando...',
-            text: 'No salgas de la página',
-            icon: 'info',
-            allowOutsideClick: false,
-            allowEscapeKey: false,
-            allowEnterKey: false,
-            showConfirmButton: false
-          });
-          await deleteReport(report.id);
-          Popup.fire('Eliminado con exito!', '', 'success');
-        } catch (error) {
-          Popup.fire('Error al eliminar', `${JSON.stringify(error)}`, 'error');
-        } finally {
-          router.refresh();
-        }
-      } else if (result.isDenied) {
-        Popup.close();
-        setShowEdit(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      const res = await deleteReport(report.id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
       }
+      toast.success('Respuesta eliminada');
+      setDeleteOpen(false);
     });
   };
 
   return (
-    <>
-      <div className="-mt-px flex divide-x divide-gray-200">
-        <div className="flex w-0 flex-1">
-          <button
-            onClick={() => setShowEdit(true)}
-            className="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-bl-lg border border-transparent py-4 text-sm font-semibold "
-          >
-            <PencilSquareIcon className="h-5 w-5 " aria-hidden="true" />
-          </button>
-        </div>
-        <div className="-ml-px flex w-0 flex-1">
-          <button
-            onClick={onClickDelete}
-            className="cursor-pointer relative inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-br-lg border border-transparent py-4 text-sm font-semibold "
-          >
-            <TrashIcon className="h-5 w-5 " aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+    <div className="flex border-t border-border">
+      <button
+        type="button"
+        onClick={() => setEditOpen(true)}
+        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
+      >
+        <Pencil className="h-3.5 w-3.5" />
+        Editar
+      </button>
+      <div className="w-px bg-border" />
+      <button
+        type="button"
+        onClick={() => setDeleteOpen(true)}
+        className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground transition hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-300"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        Eliminar
+      </button>
 
-      <Transition show={showEdit} as={React.Fragment}>
-        <Dialog as="div" className="relative z-50" onClose={setShowEdit}>
-          <TransitionChild
-            as={React.Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
-          </TransitionChild>
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar respuesta</DialogTitle>
+          </DialogHeader>
+          <WeatherForm report={report} onSubmit={() => setEditOpen(false)} />
+        </DialogContent>
+      </Dialog>
 
-          <div className="fixed inset-0 z-50 w-screen overflow-y-auto">
-            <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-              <TransitionChild
-                as={React.Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                enterTo="opacity-100 translate-y-0 sm:scale-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-                leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              >
-                <DialogPanel className="relative transform overflow-hidden rounded-lg bg-gray-900 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                  <div>
-                    <div className="mt-3 text-center sm:mt-5">
-                      <DialogTitle
-                        as="h3"
-                        className="text-base font-semibold leading-6 text-white"
-                      >
-                        Registro de atuendo
-                      </DialogTitle>
-                      <div className="mt-2">
-                        <WeatherForm
-                          report={report}
-                          onSubmit={() => setShowEdit(false)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </DialogPanel>
-              </TransitionChild>
-            </div>
-          </div>
-        </Dialog>
-      </Transition>
-    </>
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar respuesta</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleDelete}
+            >
+              {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

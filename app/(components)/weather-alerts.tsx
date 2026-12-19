@@ -1,53 +1,40 @@
 'use client';
-import { InformationCircleIcon, XMarkIcon } from '@heroicons/react/24/outline';
+
+import { CloudRain, X } from 'lucide-react';
 import React, { type JSX, useState } from 'react';
-import { ForecastResponse, WeatherResponse } from '../utils';
+import type { WeatherBundle } from '@/lib/weather-types';
 
 export default function WeatherAlerts({
-  clima,
-  pronostico
+  weather
 }: {
-  clima: WeatherResponse;
-  pronostico: ForecastResponse;
+  weather: WeatherBundle;
 }): JSX.Element {
-  const rainingStatuses = ['Rain', 'Thunderstorm', 'Drizzle'];
-  const isRaining =
-    rainingStatuses.includes(clima.weather[0].main) && pronostico.cnt > 0; // Este ultimo es para que no tire error de variable inútil
-
-  return <>{isRaining && <RainAlert />}</>;
-}
-
-const RainAlert = (): JSX.Element => {
   const [show, setShow] = useState(true);
-  if (!show) return <></>;
+  const nextRain = weather.hourly
+    .slice(0, 4)
+    .find(h => h.info.isRaining || h.precipProb >= 55);
+
+  const isRainingNow = weather.current.info.isRaining;
+  if ((!isRainingNow && !nextRain) || !show) return <></>;
+
   return (
-    <div className="rounded-md bg-blue-100 p-4 mb-2">
-      <div className="flex">
-        <div className="flex-shrink-0">
-          <InformationCircleIcon
-            className="h-5 w-5 text-blue-400"
-            aria-hidden="true"
-          />
-        </div>
-        <div className="ml-3">
-          <p className="text-sm font-medium text-blue-700">
-            Considerá que está actualmente lloviendo. Salí con un paraguas o un
-            piloto.
-          </p>
-        </div>
-        <div className="ml-auto pl-3">
-          <div className="-mx-1.5 -my-1.5">
-            <button
-              type="button"
-              onClick={() => setShow(false)}
-              className="inline-flex rounded-md bg-blue-100 p-1.5 text-blue-500 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 focus:ring-offset-blue-50"
-            >
-              <span className="sr-only">Ignorar</span>
-              <XMarkIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+    <div className="mx-3 mt-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
+      <div className="flex items-start gap-2.5">
+        <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+        <p className="flex-1 leading-relaxed">
+          {isRainingNow
+            ? 'Está lloviendo ahora mismo. Considerá llevar paraguas o piloto.'
+            : `Probabilidad de lluvia (${nextRain!.precipProb}%) cerca de las ${nextRain!.hourLabel}.`}
+        </p>
+        <button
+          type="button"
+          onClick={() => setShow(false)}
+          className="rounded p-0.5 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+          aria-label="Cerrar alerta"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </div>
   );
-};
+}

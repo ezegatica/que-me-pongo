@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function Header({
   children
@@ -6,7 +7,7 @@ export function Header({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <header className="flex items-center justify-between border-b border-white/5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
       {children}
     </header>
   );
@@ -20,12 +21,12 @@ export function Title({
   loading?: boolean;
 }): JSX.Element {
   if (loading) {
-    return (
-      <h1 className="animate-pulse bg-gray-800 px-16 py-2 text-base font-semibold leading-7 text-white"></h1>
-    );
+    return <Skeleton className="h-6 w-48" />;
   }
   return (
-    <h1 className="text-base font-semibold leading-7 text-white">{children}</h1>
+    <h1 className="text-lg font-semibold tracking-tight text-foreground">
+      {children}
+    </h1>
   );
 }
 
@@ -38,12 +39,13 @@ export function Content({
 }): JSX.Element {
   if (loading) {
     return (
-      <div className="px-4 lg:px-12 py-2 lg:py-8">
-        <p className="animate-pulse bg-gray-800 px-24 py-2"></p>
+      <div className="space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <Skeleton className="h-48 w-full rounded-xl" />
       </div>
     );
   }
-  return <div className="px-4 lg:px-12 py-2 lg:py-8">{children}</div>;
+  return <div className="px-4 py-6 sm:px-6 lg:px-8">{children}</div>;
 }
 
 export function RightText({
@@ -56,9 +58,8 @@ export function RightText({
   return (
     <span
       title={title}
-      className="flex items-center gap-x-1 text-sm font-medium leading-6 text-white relative"
+      className="flex items-center gap-x-1.5 text-xs font-medium text-muted-foreground"
     >
-      {' '}
       {children}
     </span>
   );

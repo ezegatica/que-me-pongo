@@ -1,41 +1,28 @@
 'use client';
-import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import { User } from '@prisma/client';
+import { ArrowRight, Info } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import React, { type JSX } from 'react';
 
 export default function OnboarderBanner({ user }: { user: User }): JSX.Element {
   const pathname = usePathname();
+  if (user.onboarded || pathname.startsWith('/app/onboarding')) return <></>;
+
   return (
-    <>
-      {!user.onboarded && !pathname.startsWith('/app/onboarding') && (
-        <div className="absolute items-center top-1 z-50 mx-auto rounded-md bg-blue-50 left-10 right-10 sm:right-20 sm:left-20 m-auto ">
-          <div className="flex p-4">
-            <div className="flex-shrink-0">
-              <InformationCircleIcon
-                className="h-5 w-5 text-blue-400"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="ml-3 flex-1 md:flex md:justify-between">
-              <p className="text-sm text-blue-700">
-                ¡Bienvenido! Vamos a terminar de configurar tu cuenta para que
-                tengas una mejor experiencia.
-              </p>
-              <p className="mt-3 text-sm md:ml-6 md:mt-0">
-                <Link
-                  href="/app/onboarding"
-                  className="whitespace-nowrap font-medium text-blue-700 hover:text-blue-600"
-                >
-                  Completar
-                  <span aria-hidden="true"> &rarr;</span>
-                </Link>
-              </p>
-            </div>
-          </div>
+    <div className="border-b border-indigo-500/25 bg-indigo-500/10 px-4 py-2.5 sm:px-6 lg:px-8 lg:pr-[21rem] xl:pr-[25.5rem]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-indigo-900 dark:text-indigo-100">
+        <div className="flex items-center gap-2">
+          <Info className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+          <span>Terminá de configurar tu ciudad y sensibilidad térmica.</span>
         </div>
-      )}
-    </>
+        <Link
+          href="/app/onboarding"
+          className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+        >
+          Completar <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    </div>
   );
 }

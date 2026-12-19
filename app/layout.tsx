@@ -2,19 +2,25 @@ import './globals.css';
 import { Analytics } from '@vercel/analytics/react';
 import type { Metadata, Viewport } from 'next';
 import { Noto_Sans } from 'next/font/google';
-
 import type { JSX } from 'react';
+import { AppToaster } from '@/components/app-toaster';
+import { ThemeProvider } from '@/components/theme-provider';
 
-const noto = Noto_Sans({ subsets: ['latin'], weight: ['400', '500'] });
+const noto = Noto_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700']
+});
 
 export const viewport: Viewport = {
   minimumScale: 1,
   initialScale: 1,
   width: 'device-width',
-  userScalable: false,
   viewportFit: 'cover',
-  colorScheme: 'dark',
-  themeColor: '#eee7d8'
+  colorScheme: 'dark light',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f6f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#111827' }
+  ]
 };
 
 export const metadata: Metadata = {
@@ -23,7 +29,7 @@ export const metadata: Metadata = {
   title: '¿Qué me pongo?, by Eze Gatica',
   description:
     'Una aplicación para ayudarte a elegir que ponerte en base al clima y a tus preferencias pasadas. ¡No más perder tiempo!',
-  manifest: '/manifest.json',
+  manifest: '/manifest.webmanifest',
   twitter: {
     card: 'summary',
     creator: '@ezegaticaa',
@@ -60,9 +66,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <html className={`h-full bg-gray-900 ${noto.className}`}>
-      <body className="h-full">
-        {children}
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`h-full bg-background ${noto.className}`}
+    >
+      <body className="h-full bg-background text-foreground">
+        <ThemeProvider>
+          {children}
+          <AppToaster />
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>
