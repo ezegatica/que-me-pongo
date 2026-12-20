@@ -413,6 +413,11 @@ const TOOLS: McpToolDef[] = [
         buildThermalLookupTable(user, profileId)
       ]);
       const outing = computeOutingClient(table, weather, hours);
+      if (!outing) {
+        throw new Error(
+          'No pudimos obtener datos horarios del clima en este momento.'
+        );
+      }
       const needsExtraUpper =
         outing.outfitLowest.upper !== outing.outfitStart.upper;
       const needsExtraLower =

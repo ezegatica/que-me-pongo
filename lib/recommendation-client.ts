@@ -91,10 +91,11 @@ export function computeOutingClient(
   table: ThermalLookupTable,
   weather: WeatherBundle,
   hoursOutRaw: number
-): OutingRecommendation {
+): OutingRecommendation | null {
   const hoursOut = Math.min(12, Math.max(1, Math.round(hoursOutRaw)));
   const slice = weather.hourly.slice(0, hoursOut + 1);
   const safeSlice = slice.length > 0 ? slice : weather.hourly.slice(0, 1);
+  if (safeSlice.length === 0) return null;
 
   const minSegment = safeSlice.reduce((min, cur) =>
     cur.apparentTemp < min.apparentTemp ? cur : min

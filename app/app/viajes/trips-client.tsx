@@ -102,6 +102,7 @@ function formatUpdatedAt(iso: string | null): string | null {
 
 function shouldAutoFetchWeather(trip: SerializedTrip): boolean {
   if (!trip.cachedWeather || !trip.weatherUpdatedAt) return true;
+  if (trip.cachedWeather.missingDates?.length) return true;
   if (trip.isPast) return false;
 
   const now = new Date();
@@ -422,10 +423,12 @@ function TripCard({
       );
       setWeather(res);
 
-      // Persist in Neon so we don't keep calling Open-Meteo on every visit
-      const saved = await saveTripWeather(trip.id, res);
-      if (saved.ok) {
-        setUpdatedAt(saved.data.weatherUpdatedAt);
+      // Persist in Neon only when we actually have valid day readings
+      if (res.days.length > 0) {
+        const saved = await saveTripWeather(trip.id, res);
+        if (saved.ok) {
+          setUpdatedAt(saved.data.weatherUpdatedAt);
+        }
       }
       if (force) {
         toast.success('Clima del viaje actualizado');
@@ -687,6 +690,26 @@ function TripCard({
                 })}
               </div>
             </div>
+
+            {weather?.missingDates && weather.missingDates.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <span>
+                  No se pudo obtener el clima para{' '}
+                  {weather.missingDates.length}{' '}
+                  {weather.missingDates.length === 1 ? 'día' : 'días'} (
+                  {weather.missingDates.join(', ')}). Esos días no se incluyeron
+                  en la valija.
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void loadForecast(true)}
+                  disabled={loading}
+                >
+                  Reintentar
+                </Button>
+              </div>
+            )}
 
             {computed.dayRecommendations.length > 0 && (
               <div className="flex gap-2 overflow-x-auto pb-1">

@@ -84,6 +84,7 @@ export interface TripWeatherResult {
   hasMixedHistorical: boolean;
   daysUntilTrip: number;
   daysUntilLiveForecast: number;
+  missingDates?: string[];
 }
 
 export interface CityResult {
