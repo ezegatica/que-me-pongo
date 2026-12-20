@@ -69,7 +69,7 @@ export default function SalidaForm({
         </CardContent>
       </Card>
 
-      {error && !weather && (
+      {(error || (weather && !result)) && !loading && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm">
             <p className="text-muted-foreground">
