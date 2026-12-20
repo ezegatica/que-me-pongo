@@ -92,3 +92,9 @@ npm run dev
 - [x] Feedback rápido sobre registros pasados
 - [x] Landing page, logo y PWA con Web Push
 - [x] API personal REST y servidor MCP
+
+## Documentación detallada
+
+- [Algoritmo de recomendación](./docs/ALGORITMO.md) — fórmula gaussiana, decaimiento temporal, ejemplos numéricos, fallbacks, salidas y cálculo de valija.
+- [Mi perfil térmico](./docs/PERFIL_TERMICO.md) — promedios por prenda, umbrales de transición, ejemplo comparativo y privacidad.
+- [API personal y servidor MCP](./docs/MCP_Y_API.md) — endpoints, configuración JSON, tabla de tools y rate limits.
