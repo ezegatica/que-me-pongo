@@ -5,6 +5,7 @@ import { prisma } from '../../db';
 import { getUser } from '../../utils';
 import { assertWritable } from '@/lib/edge-config';
 import type { ThermalSensitivity } from '@/lib/recommendation-client';
+import { isValidCityInput } from '@/lib/security';
 import type { CityResult } from '@/lib/weather-types';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -17,6 +18,10 @@ export async function completeOnboardingAction(input: {
     const writable = await assertWritable();
     if (!writable.ok) return writable;
 
+    if (!isValidCityInput(input?.city)) {
+      return { ok: false, error: 'Datos de ubicación inválidos' };
+    }
+
     const { user } = await getUser();
     const valid: ThermalSensitivity =
       input.thermalSensitivity === 'cold' ||
@@ -27,8 +32,8 @@ export async function completeOnboardingAction(input: {
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        cityName: input.city.name,
-        cityCountry: input.city.country,
+        cityName: input.city.name.trim(),
+        cityCountry: input.city.country.trim(),
         cityLat: input.city.lat,
         cityLon: input.city.lon,
         thermalSensitivity: valid,

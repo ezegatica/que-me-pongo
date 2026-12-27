@@ -25,6 +25,7 @@ import {
   type WeatherBundle,
   wmoCodeToInfo
 } from '@/lib/weather-types';
+import { checkSlidingRateLimit } from '@/lib/security';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
 
@@ -36,37 +37,9 @@ const WRITE_WINDOW_MS = 15 * 60_000;
 const WRITE_MAX_REQUESTS = 5;
 const DAILY_LOG_CAP = 10;
 
-const generalBuckets = new Map<string, number[]>();
-const writeBuckets = new Map<string, number[]>();
-
-function checkSlidingWindow(
-  buckets: Map<string, number[]>,
-  key: string,
-  windowMs: number,
-  maxRequests: number
-): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
-  const now = Date.now();
-  const cutoff = now - windowMs;
-  const recent = (buckets.get(key) ?? []).filter(ts => ts > cutoff);
-
-  if (recent.length >= maxRequests) {
-    const oldest = recent[0];
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((oldest + windowMs - now) / 1000)
-    );
-    buckets.set(key, recent);
-    return { allowed: false, retryAfterSeconds };
-  }
-
-  recent.push(now);
-  buckets.set(key, recent);
-  return { allowed: true };
-}
-
 export function checkGeneralRateLimit(userId: string) {
-  return checkSlidingWindow(
-    generalBuckets,
+  return checkSlidingRateLimit(
+    'mcp-general',
     userId,
     GENERAL_WINDOW_MS,
     GENERAL_MAX_REQUESTS
@@ -74,8 +47,8 @@ export function checkGeneralRateLimit(userId: string) {
 }
 
 function checkWriteRateLimit(userId: string) {
-  return checkSlidingWindow(
-    writeBuckets,
+  return checkSlidingRateLimit(
+    'mcp-write',
     userId,
     WRITE_WINDOW_MS,
     WRITE_MAX_REQUESTS
@@ -97,7 +70,7 @@ export async function authenticateMcpUser(
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
   const key = match?.[1]?.trim();
 
-  if (!key || !key.startsWith('qmp_')) {
+  if (!key || !key.startsWith('qmp_') || key.length < 16 || key.length > 128) {
     return {
       status: 401,
       error: 'API key faltante o inválida. Usá Authorization: Bearer qmp_...'

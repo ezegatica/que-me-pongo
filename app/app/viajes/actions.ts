@@ -6,7 +6,14 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
 import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
+import {
+  isPositiveInt,
+  isValidCityInput,
+  isValidIsoDate
+} from '@/lib/security';
 import type { TripWeatherResult } from '@/lib/weather-types';
+
+const MAX_TRIP_WEATHER_BYTES = 64 * 1024;
 
 async function assertTripsWritable(): Promise<ActionResult> {
   const cfg = await getQmpEdgeConfig();
@@ -39,6 +46,9 @@ function validateTripDates(
 ):
   | { ok: true; startDate: Date; endDate: Date }
   | { ok: false; error: string } {
+  if (!isValidIsoDate(startStr) || !isValidIsoDate(endStr)) {
+    return { ok: false, error: 'Fechas inválidas' };
+  }
   const startDate = new Date(`${startStr}T00:00:00.000Z`);
   const endDate = new Date(`${endStr}T23:59:59.000Z`);
 
@@ -78,7 +88,7 @@ export async function createTrip(input: TripInput): Promise<ActionResult> {
     if (!writable.ok) return writable;
 
     const { user, activeProfile } = await getUser();
-    const trimmedName = input.name.trim();
+    const trimmedName = typeof input?.name === 'string' ? input.name.trim() : '';
     if (trimmedName.length < 2 || trimmedName.length > 100) {
       return {
         ok: false,
@@ -86,11 +96,22 @@ export async function createTrip(input: TripInput): Promise<ActionResult> {
       };
     }
 
+    if (
+      !isValidCityInput({
+        name: input?.cityName,
+        country: input?.cityCountry,
+        lat: input?.cityLat,
+        lon: input?.cityLon
+      })
+    ) {
+      return { ok: false, error: 'Datos de ciudad inválidos' };
+    }
+
     const dates = validateTripDates(input.startDate, input.endDate);
     if (!dates.ok) return dates;
 
     let profileId = activeProfile.id;
-    if (input.profileId) {
+    if (isPositiveInt(input.profileId)) {
       const owned = await prisma.profile.findFirst({
         where: { id: input.profileId, userId: user.id }
       });
@@ -102,8 +123,8 @@ export async function createTrip(input: TripInput): Promise<ActionResult> {
         userId: user.id,
         profileId,
         name: trimmedName,
-        cityName: input.cityName,
-        cityCountry: input.cityCountry,
+        cityName: input.cityName.trim(),
+        cityCountry: input.cityCountry.trim(),
         cityLat: input.cityLat,
         cityLon: input.cityLon,
         startDate: dates.startDate,
@@ -128,6 +149,10 @@ export async function updateTrip(
     const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
 
+    if (!isPositiveInt(tripId)) {
+      return { ok: false, error: 'Viaje inválido' };
+    }
+
     const { user, activeProfile } = await getUser();
     const existing = await prisma.trip.findFirst({
       where: { id: tripId, userId: user.id }
@@ -136,7 +161,7 @@ export async function updateTrip(
       return { ok: false, error: 'Viaje no encontrado' };
     }
 
-    const trimmedName = input.name.trim();
+    const trimmedName = typeof input?.name === 'string' ? input.name.trim() : '';
     if (trimmedName.length < 2 || trimmedName.length > 100) {
       return {
         ok: false,
@@ -144,17 +169,30 @@ export async function updateTrip(
       };
     }
 
+    if (
+      !isValidCityInput({
+        name: input?.cityName,
+        country: input?.cityCountry,
+        lat: input?.cityLat,
+        lon: input?.cityLon
+      })
+    ) {
+      return { ok: false, error: 'Datos de ciudad inválidos' };
+    }
+
     const dates = validateTripDates(input.startDate, input.endDate);
     if (!dates.ok) return dates;
 
     let profileId = existing.profileId ?? activeProfile.id;
-    if (input.profileId) {
+    if (isPositiveInt(input.profileId)) {
       const owned = await prisma.profile.findFirst({
         where: { id: input.profileId, userId: user.id }
       });
       if (owned) profileId = owned.id;
     }
 
+    const cityName = input.cityName.trim();
+    const cityCountry = input.cityCountry.trim();
     const locationOrDatesChanged =
       existing.cityLat !== input.cityLat ||
       existing.cityLon !== input.cityLon ||
@@ -166,8 +204,8 @@ export async function updateTrip(
       data: {
         profileId,
         name: trimmedName,
-        cityName: input.cityName,
-        cityCountry: input.cityCountry,
+        cityName,
+        cityCountry,
         cityLat: input.cityLat,
         cityLon: input.cityLon,
         startDate: dates.startDate,
@@ -194,6 +232,22 @@ export async function saveTripWeather(
   try {
     const writable = await assertWritable();
     if (!writable.ok) return writable;
+
+    if (!isPositiveInt(tripId)) {
+      return { ok: false, error: 'Viaje inválido' };
+    }
+    if (
+      !weather ||
+      typeof weather !== 'object' ||
+      !Array.isArray(weather.days) ||
+      weather.days.length > MAX_TRIP_DAYS + 5
+    ) {
+      return { ok: false, error: 'Datos de clima inválidos' };
+    }
+    const serialized = JSON.stringify(weather);
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_TRIP_WEATHER_BYTES) {
+      return { ok: false, error: 'Datos de clima demasiado grandes' };
+    }
 
     const { user } = await getUser();
     const trip = await prisma.trip.findFirst({
@@ -226,6 +280,10 @@ export async function toggleTripShare(
   try {
     const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
+
+    if (!isPositiveInt(tripId)) {
+      return { ok: false, error: 'Viaje inválido' };
+    }
 
     const { user } = await getUser();
     const trip = await prisma.trip.findFirst({
@@ -264,6 +322,10 @@ export async function deleteTrip(tripId: number): Promise<ActionResult> {
   try {
     const writable = await assertTripsWritable();
     if (!writable.ok) return writable;
+
+    if (!isPositiveInt(tripId)) {
+      return { ok: false, error: 'Viaje inválido' };
+    }
 
     const { user } = await getUser();
     const trip = await prisma.trip.findFirst({

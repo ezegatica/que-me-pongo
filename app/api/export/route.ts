@@ -1,18 +1,35 @@
+import { getSession } from '@gati/auth/nextjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/app/db';
 import { getDay, getHour, getUser } from '@/app/utils';
+import { gatiAuthConfig } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 function csvCell(value: string | number | null | undefined): string {
-  const s = value === null || value === undefined ? '' : String(value);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+  if (value === null || value === undefined) return '';
+  let s = String(value);
+  // Neutralize spreadsheet formula injection (CWE-1236) while preserving real negative numbers
+  if (
+    typeof value === 'string' &&
+    s.length > 0 &&
+    /^[=+\-@\t\r]/.test(s) &&
+    !/^-?\d+(\.\d+)?$/.test(s)
+  ) {
+    s = `'${s}`;
+  }
+  if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
     return `"${s.replace(/"/g, '""')}"`;
   }
   return s;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  const session = await getSession(gatiAuthConfig);
+  if (!session) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
+
   try {
     const { user, profiles } = await getUser();
     const format = req.nextUrl.searchParams.get('format') === 'csv' ? 'csv' : 'json';
@@ -56,7 +73,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       return new NextResponse(csv, {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': `attachment; filename="qmp-respuestas-${dateSlug}.csv"`
+          'Content-Disposition': `attachment; filename="qmp-respuestas-${dateSlug}.csv"`,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff'
         }
       });
     }
@@ -109,10 +128,16 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return new NextResponse(JSON.stringify(payload, null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="qmp-datos-${dateSlug}.json"`
+        'Content-Disposition': `attachment; filename="qmp-datos-${dateSlug}.json"`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff'
       }
     });
-  } catch {
-    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  } catch (err) {
+    console.error('export error', err);
+    return NextResponse.json(
+      { error: 'No se pudieron exportar los datos' },
+      { status: 500 }
+    );
   }
 }

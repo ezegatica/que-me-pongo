@@ -188,9 +188,42 @@ export function round(temp: number): number {
   return Math.round(temp);
 }
 
+const ALLOWED_PROXY_HOSTS = new Set<string>([
+  'gravatar.com',
+  'www.gravatar.com',
+  'secure.gravatar.com',
+  '0.gravatar.com',
+  '1.gravatar.com',
+  '2.gravatar.com',
+  'lh1.googleusercontent.com',
+  'lh2.googleusercontent.com',
+  'lh3.googleusercontent.com',
+  'lh4.googleusercontent.com',
+  'lh5.googleusercontent.com',
+  'lh6.googleusercontent.com',
+  'gatica.sirv.com',
+  'cdn.ezegatica.com',
+  'ezegatica.com'
+]);
+
 export const proxy = (url: string): string => {
-  const proxyUrl = 'i.ezegatica.com/proxy';
-  return `https://${proxyUrl}?url=${url}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') {
+      return '';
+    }
+    if (parsed.port !== '' && parsed.port !== '443') {
+      return '';
+    }
+    const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+    if (!ALLOWED_PROXY_HOSTS.has(hostname)) {
+      return '';
+    }
+    const proxyUrl = 'i.ezegatica.com/proxy';
+    return `https://${proxyUrl}?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return '';
+  }
 };
 
 export type Outfit =

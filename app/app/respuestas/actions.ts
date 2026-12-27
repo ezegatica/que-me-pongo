@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
 import { getUser } from '../../utils';
 import { assertWritable } from '@/lib/edge-config';
+import { isPositiveInt } from '@/lib/security';
 
 export interface ReportFilterInput {
   offset?: number;
@@ -29,11 +30,17 @@ export async function fetchReportsPage(
 > {
   try {
     const { user } = await getUser();
-    const limit = Math.min(50, Math.max(1, filters.limit ?? 24));
-    const offset = Math.max(0, filters.offset ?? 0);
+    const rawLimit = Number(filters?.limit);
+    const rawOffset = Number(filters?.offset);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(50, Math.max(1, Math.floor(rawLimit)))
+      : 24;
+    const offset = Number.isFinite(rawOffset)
+      ? Math.max(0, Math.floor(rawOffset))
+      : 0;
 
     const where: Prisma.ReportWhereInput = { userId: user.id };
-    if (filters.profileId) {
+    if (isPositiveInt(filters?.profileId)) {
       where.profileId = filters.profileId;
     }
     if (
@@ -87,16 +94,19 @@ export async function deleteReport(
     if (!writable.ok) return writable;
 
     const { user } = await getUser();
-    const report = await prisma.report.findUnique({ where: { id: reportId } });
+    if (!isPositiveInt(reportId)) {
+      return { ok: false, error: 'ID de reporte inválido' };
+    }
+
+    const report = await prisma.report.findFirst({
+      where: { id: reportId, userId: user.id }
+    });
     if (!report) {
       return { ok: false, error: 'El reporte no fue encontrado' };
     }
-    if (report.userId !== user.id) {
-      return { ok: false, error: 'No tienes permisos para realizar esta acción' };
-    }
 
     await prisma.$transaction([
-      prisma.report.delete({ where: { id: reportId } }),
+      prisma.report.delete({ where: { id: report.id } }),
       prisma.rawReport.delete({ where: { id: report.rawReportId } })
     ]);
 
