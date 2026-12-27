@@ -6,6 +6,11 @@ import { getLower, getUpper } from '@/app/utils';
 import { getQmpEdgeConfig } from '@/lib/edge-config';
 import { buildThermalLookupTable } from '@/lib/recommendation';
 import { lookupOutfit } from '@/lib/recommendation-client';
+import {
+  isSafePushEndpoint,
+  sanitizeNextPath,
+  timingSafeEqualString
+} from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,9 +29,9 @@ async function buildAndSendPushForUser(
   removed: number;
   notification: { title: string; body: string; url: string };
 }> {
-  let title = override?.title?.trim() || '';
-  let body = override?.body?.trim() || '';
-  const targetUrl = override?.url?.trim() || '/app';
+  let title = override?.title?.trim().slice(0, 120) || '';
+  let body = override?.body?.trim().slice(0, 500) || '';
+  const targetUrl = sanitizeNextPath(override?.url, '/app');
 
   if (!title || !body) {
     const url = new URL('https://api.open-meteo.com/v1/forecast');
@@ -78,6 +83,9 @@ async function buildAndSendPushForUser(
   let removed = 0;
 
   for (const sub of subscriptions) {
+    if (!isSafePushEndpoint(sub.endpoint)) {
+      continue;
+    }
     try {
       await webpush.sendNotification(
         {
@@ -102,16 +110,24 @@ async function buildAndSendPushForUser(
   return { sent, removed, notification };
 }
 
-function isAuthorized(req: NextRequest): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  const auth = req.headers.get('authorization');
-  return Boolean(cronSecret && auth === `Bearer ${cronSecret}`);
+function verifyCronAuth(req: NextRequest): NextResponse | null {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) {
+    return NextResponse.json(
+      { error: 'Cron endpoint not configured' },
+      { status: 503 }
+    );
+  }
+  const auth = req.headers.get('authorization') || '';
+  if (!timingSafeEqualString(auth, `Bearer ${cronSecret}`)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return null;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  if (!isAuthorized(req)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authError = verifyCronAuth(req);
+  if (authError) return authError;
 
   if (req.nextUrl.searchParams.get('action') === 'list') {
     const subs = await prisma.pushSubscription.findMany({
@@ -230,9 +246,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  if (!isAuthorized(req)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authError = verifyCronAuth(req);
+  if (authError) return authError;
 
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -251,8 +266,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
-  if (!userId) {
+  if (!userId || userId.length > 128) {
     return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+  }
+
+  if (
+    body.url !== undefined &&
+    (typeof body.url !== 'string' ||
+      body.url.length > 256 ||
+      (body.url.trim() !== '' && sanitizeNextPath(body.url, '') === ''))
+  ) {
+    return NextResponse.json({ error: 'url inválida' }, { status: 400 });
   }
 
   const subs = await prisma.pushSubscription.findMany({
@@ -285,13 +309,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       notification: res.notification
     });
   } catch (err) {
+    console.error('morning-push POST error', err);
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : 'No se pudo enviar la notificación'
-      },
+      { error: 'No se pudo enviar la notificación' },
       { status: 502 }
     );
   }

@@ -7,7 +7,15 @@ import { prisma } from '../../db';
 import { getUser } from '../../utils';
 import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
 import type { ThermalSensitivity } from '@/lib/recommendation-client';
+import {
+  checkSlidingRateLimit,
+  isSafePushEndpoint,
+  isValidBase64Key,
+  isValidCityInput
+} from '@/lib/security';
 import type { CityResult } from '@/lib/weather-types';
+
+const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
@@ -20,14 +28,18 @@ export const updateUserCity = async (
     const writable = await assertWritable();
     if (!writable.ok) return writable;
 
+    if (!isValidCityInput(city)) {
+      return { ok: false, error: 'Datos de ubicación inválidos' };
+    }
+
     const { user } = await getUser();
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        cityName: city.name,
+        cityName: city.name.trim(),
         cityLat: city.lat,
         cityLon: city.lon,
-        cityCountry: city.country
+        cityCountry: city.country.trim()
       }
     });
     revalidatePath('/app', 'layout');
@@ -141,29 +153,72 @@ export async function savePushSubscription(input: {
     }
 
     const { user } = await getUser();
+
+    if (!isSafePushEndpoint(input?.endpoint)) {
+      return { ok: false, error: 'Endpoint de notificación inválido' };
+    }
+    if (
+      !isValidBase64Key(input?.p256dh, 16, 256) ||
+      !isValidBase64Key(input?.auth, 8, 128)
+    ) {
+      return { ok: false, error: 'Claves de suscripción push inválidas' };
+    }
+    if (
+      typeof input.hour !== 'number' ||
+      !Number.isFinite(input.hour) ||
+      typeof input.tzOffset !== 'number' ||
+      !Number.isFinite(input.tzOffset)
+    ) {
+      return { ok: false, error: 'Horario inválido' };
+    }
+
+    const endpoint = input.endpoint.trim();
     const hour = Math.max(0, Math.min(23, Math.round(input.hour)));
     const tzOffset = Math.max(-720, Math.min(840, Math.round(input.tzOffset)));
 
-    await prisma.pushSubscription.upsert({
-      where: { endpoint: input.endpoint },
-      create: {
-        userId: user.id,
-        endpoint: input.endpoint,
-        p256dh: input.p256dh,
-        auth: input.auth,
-        hour,
-        tzOffset,
-        enabled: true
-      },
-      update: {
-        userId: user.id,
-        p256dh: input.p256dh,
-        auth: input.auth,
-        hour,
-        tzOffset,
-        enabled: true
-      }
+    const existing = await prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { id: true, userId: true }
     });
+
+    // Prevent hijacking another user's push subscription endpoint
+    if (existing && existing.userId !== user.id) {
+      return { ok: false, error: 'No se pudo registrar esta suscripción' };
+    }
+
+    if (existing) {
+      await prisma.pushSubscription.update({
+        where: { id: existing.id },
+        data: {
+          p256dh: input.p256dh,
+          auth: input.auth,
+          hour,
+          tzOffset,
+          enabled: true
+        }
+      });
+    } else {
+      const subCount = await prisma.pushSubscription.count({
+        where: { userId: user.id }
+      });
+      if (subCount >= MAX_PUSH_SUBSCRIPTIONS_PER_USER) {
+        return {
+          ok: false,
+          error: `Alcanzaste el límite de ${MAX_PUSH_SUBSCRIPTIONS_PER_USER} dispositivos suscriptos`
+        };
+      }
+      await prisma.pushSubscription.create({
+        data: {
+          userId: user.id,
+          endpoint,
+          p256dh: input.p256dh,
+          auth: input.auth,
+          hour,
+          tzOffset,
+          enabled: true
+        }
+      });
+    }
 
     revalidatePath('/app/settings');
     return { ok: true };
@@ -180,9 +235,13 @@ export async function deletePushSubscription(
     const writable = await assertWritable();
     if (!writable.ok) return writable;
 
+    if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) {
+      return { ok: false, error: 'Endpoint inválido' };
+    }
+
     const { user } = await getUser();
     await prisma.pushSubscription.deleteMany({
-      where: { userId: user.id, endpoint }
+      where: { userId: user.id, endpoint: endpoint.trim() }
     });
     revalidatePath('/app/settings');
     return { ok: true };
@@ -201,7 +260,19 @@ export async function sendTestPush(endpoint: string): Promise<ActionResult> {
         error: 'Las notificaciones push están temporalmente deshabilitadas.'
       };
     }
+    if (!isSafePushEndpoint(endpoint)) {
+      return { ok: false, error: 'Endpoint de notificación inválido' };
+    }
+
     const { user } = await getUser();
+    const testLimit = checkSlidingRateLimit('test-push', user.id, 60_000, 5);
+    if (!testLimit.allowed) {
+      return {
+        ok: false,
+        error: `Esperá ${testLimit.retryAfterSeconds}s antes de enviar otra prueba.`
+      };
+    }
+
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     const privateKey = process.env.VAPID_PRIVATE_KEY;
     if (!publicKey || !privateKey) {
@@ -212,9 +283,9 @@ export async function sendTestPush(endpoint: string): Promise<ActionResult> {
     }
 
     const sub = await prisma.pushSubscription.findFirst({
-      where: { userId: user.id, endpoint }
+      where: { userId: user.id, endpoint: endpoint.trim() }
     });
-    if (!sub) {
+    if (!sub || !isSafePushEndpoint(sub.endpoint)) {
       return { ok: false, error: 'Suscripción no encontrada' };
     }
 

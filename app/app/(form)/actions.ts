@@ -4,9 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '../../db';
 import { Outfit, getUser, userAnswered } from '../../utils';
 import { assertWritable, getQmpEdgeConfig } from '@/lib/edge-config';
+import { isPositiveInt } from '@/lib/security';
 import type { WeatherSnapshot } from '@/lib/weather-types';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
+
+const VALID_UPPERS = new Set(['shirt', 'hoodie', 'jacket']);
+const VALID_LOWERS = new Set(['shorts', 'pants']);
+const VALID_FEEDBACK = new Set(['cold', 'ok', 'hot', 'skipped']);
 
 function isFiniteInRange(v: unknown, min: number, max: number): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -22,11 +27,16 @@ export async function Submit(
 
     const { user, activeProfile } = await getUser();
     const { rateLimitMinutes } = await getQmpEdgeConfig();
-    const lowerSelected = formData.lower;
-    const upperSelected = formData.upper;
+    const lowerSelected = formData?.lower;
+    const upperSelected = formData?.upper;
 
-    if (!lowerSelected || !upperSelected) {
-      return { ok: false, error: 'Faltan prendas en el formulario' };
+    if (
+      !lowerSelected ||
+      !upperSelected ||
+      !VALID_LOWERS.has(lowerSelected) ||
+      !VALID_UPPERS.has(upperSelected)
+    ) {
+      return { ok: false, error: 'Prendas inválidas en el formulario' };
     }
 
     const alreadyReported = await userAnswered(user, rateLimitMinutes);
@@ -90,7 +100,9 @@ export async function Submit(
           precipitation_prob: precipProb,
           wind_deg: windDeg,
           wind_speed: windSpeed,
-          weather_code: Math.round(snapshot.weatherCode || 0),
+          weather_code: isFiniteInRange(snapshot.weatherCode, 0, 100)
+            ? Math.round(snapshot.weatherCode)
+            : 0,
           weather_icon: String(snapshot.weatherIcon || 'cloud').slice(0, 32)
         }
       });
@@ -128,23 +140,31 @@ export async function Edit(
     if (!writable.ok) return writable;
 
     const { user } = await getUser();
-    const lowerSelected = formData.lower;
-    const upperSelected = formData.upper;
-
-    if (!lowerSelected || !upperSelected) {
-      return { ok: false, error: 'Faltan prendas en el formulario' };
+    if (!isPositiveInt(reportId)) {
+      return { ok: false, error: 'ID de reporte inválido' };
     }
 
-    const report = await prisma.report.findUnique({ where: { id: reportId } });
+    const lowerSelected = formData?.lower;
+    const upperSelected = formData?.upper;
+
+    if (
+      !lowerSelected ||
+      !upperSelected ||
+      !VALID_LOWERS.has(lowerSelected) ||
+      !VALID_UPPERS.has(upperSelected)
+    ) {
+      return { ok: false, error: 'Prendas inválidas en el formulario' };
+    }
+
+    const report = await prisma.report.findFirst({
+      where: { id: reportId, userId: user.id }
+    });
     if (!report) {
       return { ok: false, error: 'El reporte no existe en la base de datos' };
     }
-    if (report.userId !== user.id) {
-      return { ok: false, error: 'Solo puedes editar reportes tuyos' };
-    }
 
     await prisma.report.update({
-      where: { id: reportId },
+      where: { id: report.id },
       data: { lower: lowerSelected, upper: upperSelected }
     });
 
@@ -165,6 +185,10 @@ export async function submitComfortFeedback(
     if (!writable.ok) return writable;
 
     const { user } = await getUser();
+    if (!isPositiveInt(reportId) || !VALID_FEEDBACK.has(feedback)) {
+      return { ok: false, error: 'Datos de feedback inválidos' };
+    }
+
     const report = await prisma.report.findFirst({
       where: { id: reportId, userId: user.id }
     });

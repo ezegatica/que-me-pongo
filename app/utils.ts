@@ -189,8 +189,16 @@ export function round(temp: number): number {
 }
 
 export const proxy = (url: string): string => {
-  const proxyUrl = 'i.ezegatica.com/proxy';
-  return `https://${proxyUrl}?url=${url}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    const proxyUrl = 'i.ezegatica.com/proxy';
+    return `https://${proxyUrl}?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return '';
+  }
 };
 
 export type Outfit =

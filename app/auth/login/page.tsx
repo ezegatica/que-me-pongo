@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import React, { type JSX } from 'react';
 import LoginForm from './form';
 import { gatiAuthConfig } from '@/lib/auth';
+import { sanitizeNextPath } from '@/lib/security';
 
 const ERROR_MESSAGES: Record<string, string> = {
   access_denied: 'No tenés permiso para acceder a esta aplicación.',
@@ -21,8 +22,7 @@ export default async function LoginPage({
 }): Promise<JSX.Element> {
   const session = await getSession(gatiAuthConfig);
   const { error, next } = await searchParams;
-  const safeNext =
-    next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+  const safeNext = sanitizeNextPath(next, '/app');
 
   if (session) {
     redirect(safeNext);

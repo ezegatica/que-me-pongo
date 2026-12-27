@@ -43,21 +43,24 @@ export default function SsoAvatar({
   }
 
   if (avatarUrl) {
-    const px = size === 'lg' ? 128 : 64;
-    return (
-      <Image
-        width={px}
-        height={px}
-        quality={75}
-        src={proxy(avatarUrl)}
-        alt={alt}
-        className={cn(
-          'flex-none bg-secondary object-cover',
-          sizeClasses,
-          className
-        )}
-      />
-    );
+    const proxiedSrc = proxy(avatarUrl);
+    if (proxiedSrc) {
+      const px = size === 'lg' ? 128 : 64;
+      return (
+        <Image
+          width={px}
+          height={px}
+          quality={75}
+          src={proxiedSrc}
+          alt={alt}
+          className={cn(
+            'flex-none bg-secondary object-cover',
+            sizeClasses,
+            className
+          )}
+        />
+      );
+    }
   }
 
   return (

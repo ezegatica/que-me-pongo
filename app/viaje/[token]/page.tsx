@@ -27,10 +27,13 @@ export default async function SharedTripPage({
 }): Promise<JSX.Element> {
   const { token } = await params;
 
-  const trip = await prisma.trip.findUnique({
-    where: { shareToken: token },
-    include: { user: true, profile: true }
-  });
+  const isValidToken = /^[A-Za-z0-9_-]{8,32}$/.test(token);
+  const trip = isValidToken
+    ? await prisma.trip.findUnique({
+        where: { shareToken: token },
+        include: { user: true, profile: true }
+      })
+    : null;
 
   if (!trip) {
     return (

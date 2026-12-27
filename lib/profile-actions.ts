@@ -5,6 +5,9 @@ import { prisma } from '@/app/db';
 import { getUser } from '@/app/utils';
 import { assertWritable } from '@/lib/edge-config';
 import { MAX_PROFILES_PER_USER } from '@/lib/recommendation';
+import { isPositiveInt } from '@/lib/security';
+
+const SAFE_ICON_RE = /^[a-z0-9-]{1,32}$/;
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true } | { ok: false; error: string }
@@ -16,6 +19,10 @@ export async function switchActiveProfile(
   try {
     const writable = await assertWritable();
     if (!writable.ok) return writable;
+
+    if (!isPositiveInt(profileId)) {
+      return { ok: false, error: 'Perfil inválido' };
+    }
 
     const { user } = await getUser();
     const profile = await prisma.profile.findFirst({
@@ -46,7 +53,7 @@ export async function createProfile(input: {
     if (!writable.ok) return writable;
 
     const { user } = await getUser();
-    const trimmed = input.name.trim();
+    const trimmed = typeof input?.name === 'string' ? input.name.trim() : '';
     if (trimmed.length < 2 || trimmed.length > 60) {
       return {
         ok: false,
@@ -66,7 +73,10 @@ export async function createProfile(input: {
       data: {
         userId: user.id,
         name: trimmed,
-        icon: input.icon || 'shirt',
+        icon:
+          typeof input.icon === 'string' && SAFE_ICON_RE.test(input.icon)
+            ? input.icon
+            : 'shirt',
         isDefault: false
       }
     });
@@ -98,6 +108,10 @@ export async function renameProfile(
     const writable = await assertWritable();
     if (!writable.ok) return writable;
 
+    if (!isPositiveInt(profileId)) {
+      return { ok: false, error: 'Perfil inválido' };
+    }
+
     const { user } = await getUser();
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
@@ -114,11 +128,14 @@ export async function renameProfile(
       return { ok: false, error: 'Perfil no encontrado' };
     }
 
+    const safeIcon =
+      typeof icon === 'string' && SAFE_ICON_RE.test(icon) ? icon : undefined;
+
     await prisma.profile.update({
       where: { id: profile.id },
       data: {
         name: trimmed,
-        ...(icon ? { icon } : {})
+        ...(safeIcon ? { icon: safeIcon } : {})
       }
     });
 
@@ -134,6 +151,10 @@ export async function deleteProfile(profileId: number): Promise<ActionResult> {
   try {
     const writable = await assertWritable();
     if (!writable.ok) return writable;
+
+    if (!isPositiveInt(profileId)) {
+      return { ok: false, error: 'Perfil inválido' };
+    }
 
     const { user, profiles } = await getUser();
     const target = profiles.find(p => p.id === profileId);
